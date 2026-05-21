@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Updater", "Updater\Updater.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestSecureChat", "TestSecureChat\TestSecureChat.csproj", "{A0E2628D-0594-4C8A-8A4C-B095EA383B28}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Nockx.ApiModels", "..\Nockx.ApiModels\Nockx.ApiModels\Nockx.ApiModels.csproj", "{CC21B338-A104-4914-99C6-763D8F7A9E6B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -26,6 +28,10 @@ Global
 		{A0E2628D-0594-4C8A-8A4C-B095EA383B28}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A0E2628D-0594-4C8A-8A4C-B095EA383B28}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A0E2628D-0594-4C8A-8A4C-B095EA383B28}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CC21B338-A104-4914-99C6-763D8F7A9E6B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CC21B338-A104-4914-99C6-763D8F7A9E6B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CC21B338-A104-4914-99C6-763D8F7A9E6B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CC21B338-A104-4914-99C6-763D8F7A9E6B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

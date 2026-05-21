@@ -52,7 +52,7 @@ public class UserInfoPanelController {
 		string getVariables = $"key={HttpUtility.UrlEncode(PublicKey.ToBase64String())}";
 
 		try {
-			Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:5000/displayname?" + getVariables);
+			Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/displayname?" + getVariables);
 			_mainWindowModel.DisplayName = response.Body;
 			await Dispatcher.UIThread.InvokeAsync(() => _context.DisplayNameTextBox.Text = _mainWindowModel.DisplayName);
 		} catch (TimeoutException) {
@@ -73,7 +73,7 @@ public class UserInfoPanelController {
 		};
 
 		string bodyString = JsonSerializer.Serialize(body);
-		Response response = Http.Put($"https://{Settings.GetInstance().Hostname}:5000/displayname", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+		Response response = Http.Put($"https://{Settings.GetInstance().Hostname}:3240/displayname", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
 
 		if (response.IsSuccessful)
 			_mainWindowModel.DisplayName = displayName;

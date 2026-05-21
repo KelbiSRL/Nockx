@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Input;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using SecureChat.CustomControls;
 
 namespace SecureChat.Panels;

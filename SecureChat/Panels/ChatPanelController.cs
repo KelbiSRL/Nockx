@@ -48,7 +48,7 @@ public class ChatPanelController {
 		byte[] aesKey = new byte[Cryptography.AesKeyLength / 8];
 		Message message = Cryptography.Encrypt("hoi", PersonalPublicKey, Chat.Key, _privateKey, aesKeyOut: aesKey);
 		HttpClient client = new ();
-		client.BaseAddress = new Uri($"https://{Settings.GetInstance().Hostname}:5000/messages/attachment");
+		client.BaseAddress = new Uri($"https://{Settings.GetInstance().Hostname}:3240/messages/attachment");
 
 		HttpRequestMessage request = new () {
 			Method = HttpMethod.Post,
@@ -101,7 +101,7 @@ public class ChatPanelController {
 		if (lastMessageId != -1)
 			getVariables += $"&lastMessageId={lastMessageId}";
 
-		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:5000/messages?" + getVariables, [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
+		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/messages?" + getVariables, [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
 		if (!response.IsSuccessful) {
 			Console.WriteLine(response.StatusCode);
 			Console.WriteLine(response.Body);
@@ -139,7 +139,7 @@ public class ChatPanelController {
 		};
 		
 		string bodyString = JsonSerializer.Serialize(body);
-		string response = Http.Post($"https://{Settings.GetInstance().Hostname}:5000/messages", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]).Body;
+		string response = Http.Post($"https://{Settings.GetInstance().Hostname}:3240/messages", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]).Body;
 		return long.Parse(response);
 	}
 
@@ -150,7 +150,7 @@ public class ChatPanelController {
 		};
 		_context.RemoveMessage(id);
 		string bodyString = JsonSerializer.Serialize(body);
-		Http.Delete($"https://{Settings.GetInstance().Hostname}:5000/messages", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+		Http.Delete($"https://{Settings.GetInstance().Hostname}:3240/messages", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
 	}
 
 	public void SetChatRead() {
@@ -167,7 +167,7 @@ public class ChatPanelController {
 		};
 		
 		string bodyString = JsonSerializer.Serialize(body);
-		Http.Post($"https://{Settings.GetInstance().Hostname}:5000/makeChatRead", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+		Http.Post($"https://{Settings.GetInstance().Hostname}:3240/makeChatRead", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
 	}
 
 	public void OnCallButtonClicked(object? sender, EventArgs e) => StartCall();

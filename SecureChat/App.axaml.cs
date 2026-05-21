@@ -148,6 +148,6 @@ public partial class App : Application {
 		};
 		string body = JsonSerializer.Serialize(jsonObject);
 
-		Http.Post($"https://{Settings.GetInstance().Hostname}:5000/registerUser", body, [new Header { Name = "Signature", Value = Cryptography.Sign(body, privateKey) }]);
+		Http.Post($"https://{Settings.GetInstance().Hostname}:3240/registerUser", body, [new Header { Name = "Signature", Value = Cryptography.Sign(body, privateKey) }]);
 	}
 }

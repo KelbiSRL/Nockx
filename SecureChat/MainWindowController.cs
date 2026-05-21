@@ -64,7 +64,7 @@ public class MainWindowController {
 
 		long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 		string getVariables = $"requestingUser={HttpUtility.UrlEncode(PublicKey.ToBase64String())}&timestamp={timestamp}";
-		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:5000/messages/lastReceived?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
+		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/messages/lastReceived?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
 		_lastMessageId = response.StatusCode == HttpStatusCode.NoContent ? -1 : JsonNode.Parse(response.Body)!["id"]!.GetValue<long>();
 		
 		_webSocket = new ClientWebSocket();
@@ -76,7 +76,7 @@ public class MainWindowController {
 		Response response = null!;
 		bool hasTimedOut = false;
 		try {
-			response = Http.Get($"https://{Settings.GetInstance().Hostname}:5000/chats?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(getVariables, _privateKey) }]);
+			response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/chats?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(getVariables, _privateKey) }]);
 		} catch (TimeoutException) {
 			hasTimedOut = true;
 		}
@@ -111,7 +111,7 @@ public class MainWindowController {
 	private async Task InitializeWebsocket(bool isCalledFromUI, bool isReinitializing) {
 		using CancellationTokenSource cts = new (5000);
 		try {
-			await _webSocket.ConnectAsync(new Uri($"wss://{Settings.GetInstance().Hostname}:5000/ws"), cts.Token);
+			await _webSocket.ConnectAsync(new Uri($"wss://{Settings.GetInstance().Hostname}:3240/ws"), cts.Token);
 
 			string keyBase64 = PublicKey.ToBase64String();
 			long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -136,7 +136,7 @@ public class MainWindowController {
 			if (isReinitializing) {
 				timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 				string getVariables = $"requestingUser={HttpUtility.UrlEncode(keyBase64)}&timestamp={timestamp}&lastMessageId={_lastMessageId}";
-				Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:5000/messages/all?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
+				Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/messages/all?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
 				JsonArray messagesJson = JsonNode.Parse(response.Body)!.AsArray();
 				RsaKeyParameters? foreignKey = _context.GetCurrentChatIdentity();
 				List<long> chatIds = messagesJson.DistinctBy(elem => elem!["chatId"]!.GetValue<long>()).Select(elem => elem!["chatId"]!.GetValue<long>()).ToList();
@@ -420,7 +420,7 @@ public class MainWindowController {
 			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
 		};
 		string json = JsonSerializer.Serialize(body);
-		Response response = Http.Post($"https://{Settings.GetInstance().Hostname}:5000/friends", json, [new Header { Name = "Signature", Value = Cryptography.Sign(json, _privateKey) }]);
+		Response response = Http.Post($"https://{Settings.GetInstance().Hostname}:3240/friends", json, [new Header { Name = "Signature", Value = Cryptography.Sign(json, _privateKey) }]);
 		if (!response.IsSuccessful) {
 			Console.WriteLine(response.Body);
 			_context.ShowPopupWindowOnTop(new ErrorPopupWindow($"Could not add friend on server ({Settings.GetInstance().Hostname})"));

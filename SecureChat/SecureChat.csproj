@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net8.0</TargetFramework>
+		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
 		<ApplicationManifest>app.manifest</ApplicationManifest>
@@ -12,13 +12,13 @@
 	</PropertyGroup>
 	
 	<ItemGroup>
-		<PackageReference Include="Avalonia" Version="11.2.4" />
-		<PackageReference Include="Avalonia.Desktop" Version="11.2.4" />
-		<PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.4" />
-		<PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.4" />
+		<PackageReference Include="Avalonia" Version="12.0.3" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.0.3" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.0.3" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.0.3" />
 		<!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-		<PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.2.4" />
-		<PackageReference Include="LessAnnoyingHttp" Version="1.3.0" />
+		<PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.15" />
+		<PackageReference Include="LessAnnoyingHttp" Version="1.4.0" />
 		<PackageReference Include="Nockx.Base" Version="0.5.0" />
 		<PackageReference Include="OpenTK" Version="4.9.3" />
 		<PackageReference Include="OsNotifications" Version="1.1.3" />
@@ -90,6 +90,10 @@
 
 	<ItemGroup>
 		<Content Include="nockx-logo.ico" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\..\Nockx.ApiModels\Nockx.ApiModels\Nockx.ApiModels.csproj" />
 	</ItemGroup>
 
 	<!--TODO: possibly add transitive licenses, and mention all the libraries in the README-->
