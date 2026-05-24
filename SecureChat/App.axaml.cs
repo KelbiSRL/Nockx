@@ -1,14 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using LessAnnoyingHttp;
-using Nockx.Base;
+using Nockx.ApiModels.Request.RegisterUser;
 using Nockx.Base.ClassExtensions;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Generators;
@@ -16,6 +15,7 @@ using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.OpenSsl;
 using Org.BouncyCastle.Security;
 using OsNotifications;
+using SecureChat.ApiEndpoints;
 using SecureChat.Audio;
 using SecureChat.Util;
 using SecureChat.Windows;
@@ -131,23 +131,15 @@ public partial class App : Application {
 	}
 
 	private void RegisterUser() {
-		RsaKeyParameters publicKey, privateKey;
+		RsaKeyParameters publicKey;
 		using (StreamReader reader = File.OpenText(Constants.PublicKeyFile)) {
 			PemReader pemReader = new (reader);
 			publicKey = (RsaKeyParameters) pemReader.ReadObject();
 		}
-
-		using (StreamReader reader = File.OpenText(Constants.PrivateKeyFile)) {
-			PemReader pemReader = new (reader);
-			privateKey = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
-		}
-
-		JsonObject jsonObject = new () {
-			["key"] = publicKey.ToBase64String(),
-			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-		};
-		string body = JsonSerializer.Serialize(jsonObject);
-
-		Http.Post($"https://{Settings.GetInstance().Hostname}:3240/registerUser", body, [new Header { Name = "Signature", Value = Cryptography.Sign(body, privateKey) }]);
+		
+		RegisterUserRequest.Post(new RegisterUserPostRequest {
+			Key = publicKey.ToBase64String(),
+			Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+		}).GetAwaiter().GetResult();
 	}
 }
