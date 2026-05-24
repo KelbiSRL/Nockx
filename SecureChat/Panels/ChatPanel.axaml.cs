@@ -14,8 +14,8 @@ using System.Text;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Nockx.Base.ClassExtensions;
-using Nockx.Base.Util;
 using SecureChat.Model;
+using Message = SecureChat.Model.Message;
 
 namespace SecureChat.Panels;
 
@@ -49,9 +49,12 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 						return;
 					if (_mainWindowModel == null)
 						throw new InvalidOperationException("Cannot add message before _mainWindowModel is set using SetMainWindowModel");
-
-					long id = _controller.SendMessage(messageBox.Text);
-					AddMessage(new DecryptedMessage { Body = messageBox.Text, Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Id = id, Sender = _controller.PersonalPublicKey.ToBase64String(), DisplayName = _mainWindowModel.DisplayName });
+					
+					MessageItem messageItem = AddMessage(new Message { Body = messageBox.Text, ChatId = Chat.Id, Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Id = -1, Sender = _controller.PersonalPublicKey.ToBase64String(), DisplayName = _mainWindowModel.DisplayName });
+					Task.Run(async () => {
+						messageItem?.Id = await _controller.SendMessage(messageBox.Text); 
+					});
+					
 					messageBox.Text = null;
 					break;
 				case Key.CapsLock:
@@ -79,7 +82,7 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 
 		_messageScrollView = this.FindControl<ScrollViewer>("MessageScrollView")!;
 		_distanceScrolledFromBottom = _messageScrollView.ScrollBarMaximum.Y - _messageScrollView.Offset.Y;
-		_messageScrollView.ScrollChanged += (sender, args) => {
+		_messageScrollView.ScrollChanged += (_, _) => {
 			if (!_isResized)
 				_distanceScrolledFromBottom = _messageScrollView.ScrollBarMaximum.Y - _messageScrollView.Offset.Y;
 			else
@@ -99,10 +102,10 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 		_controller.SetMainWindowModel(mainWindowModel);
 	}
 	
-	private void AddMessage(DecryptedMessage message) {
+	public MessageItem? AddMessage(Message message) {
 		if (_messagePanel == null) {
 			Console.WriteLine("Show was called before initialization. Not displaying anything");
-			return;
+			return null;
 		}
 
 		MessageItem messageItem = new (_controller.DeleteMessage) {
@@ -127,6 +130,8 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 			_messageScrollView!.ScrollToEnd();
 			_messageScrollView.ScrollToEnd();
 		}
+		
+		return messageItem;
 	}
 
 	private void AddAttachment(object? sender, RoutedEventArgs e) {
@@ -143,13 +148,6 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 				Console.WriteLine(e);
 			}
 		});
-	}
-
-	public void DecryptAndAddMessage(Message message) {
-		if (!_controller.Decrypt(message, false, out DecryptedMessage? decryptedMessage))
-			return;
-
-		AddMessage(decryptedMessage!);
 	}
 
 	private void OnSizeChanged(object? sender, SizeChangedEventArgs args) {
@@ -188,13 +186,13 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 		_messagePanel.Children.Add(spinner);
 
 		// Retrieve and decrypt messages in the background
-		Task.Run(() => {
+		Task.Run(async () => {
 			spinner.Spin();
-			DecryptedMessage[] messages = _controller.GetPastMessages();
+			Message[] messages = await _controller.GetPastMessages();
 			spinner.StopSpinning();
-			Dispatcher.UIThread.InvokeAsync(() => {
+			await Dispatcher.UIThread.InvokeAsync(() => {
 				_messagePanel.Children.Remove(spinner);
-				messages.ToList().ForEach(AddMessage);
+				messages.ToList().ForEach(message => AddMessage(message));
 			});
 		});
 
@@ -215,9 +213,9 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 		}
 	}
 
-	public DecryptedMessage[] RetrieveUnretrievedMessages() {
-		DecryptedMessage[] messages = _controller.GetPastMessages(_messages[^1].Id);
-		Dispatcher.UIThread.InvokeAsync(() => messages.ToList().ForEach(AddMessage));
+	public async Task<Message[]> RetrieveUnretrievedMessages() {
+		Message[] messages = await _controller.GetPastMessages(_messages[^1].Id);
+		await Dispatcher.UIThread.InvokeAsync(() => messages.ToList().ForEach(message => AddMessage(message)));
 		
 		return messages;
 	}

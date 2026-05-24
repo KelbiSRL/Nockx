@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
@@ -24,7 +25,7 @@ public static class ChatPanelCommands {
 	}
 
 	public class DeleteMessageCommand(MessageItem messageItem, DeleteMessageCommand.Callback callback) : ICommand {
-		public delegate void Callback(long id);
+		public delegate Task Callback(long id);
 
 		public bool CanExecute(object? parameter) => true;
 

@@ -1,26 +1,14 @@
 using System;
-using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using LessAnnoyingHttp;
 using Nockx.Base;
-using Org.BouncyCastle.Crypto;
-using Org.BouncyCastle.Crypto.Parameters;
-using Org.BouncyCastle.OpenSsl;
 
 namespace SecureChat.Util;
 
 public static class ApiRequest {
-	private static readonly RsaKeyParameters PrivateKey;
-
-	static ApiRequest() {
-		using StreamReader reader = File.OpenText(Constants.PrivateKeyFile);
-		PemReader pemReader = new (reader);
-		PrivateKey = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
-	}
-	
 	public static async Task<T?> Get<T>(string endpoint, string vars, bool skipAuth = false) {
-		Response response = await Http.GetAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}?{vars}", skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(vars, PrivateKey) }]);
+		Response response = await Http.GetAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}?{vars}", skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(vars, Constants.PrivateKey) }]);
 
 		// TODO: error handling
 		
@@ -31,7 +19,7 @@ public static class ApiRequest {
 	}
 
 	public static async Task<T?> Post<T>(string endpoint, string body, bool skipAuth = false) {
-		Response response = await Http.PostAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, PrivateKey) }]);
+		Response response = await Http.PostAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, Constants.PrivateKey) }]);
 		
 		// TODO: error handling
 		
@@ -42,13 +30,13 @@ public static class ApiRequest {
 	}
 	
 	public static async Task Post(string endpoint, string body, bool skipAuth = false) {
-		Response response = await Http.PostAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, PrivateKey) }]);
+		Response response = await Http.PostAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, Constants.PrivateKey) }]);
 		
 		// TODO: error handling
 	}
 	
 	public static async Task<T?> Put<T>(string endpoint, string body, bool skipAuth = false) {
-		Response response = await Http.PutAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, PrivateKey) }]);
+		Response response = await Http.PutAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, Constants.PrivateKey) }]);
 		
 		// TODO: error handling
 		
@@ -59,13 +47,13 @@ public static class ApiRequest {
 	}
 	
 	public static async Task Put(string endpoint, string body, bool skipAuth = false) {
-		Response response = await Http.PutAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, PrivateKey) }]);
+		Response response = await Http.PutAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, Constants.PrivateKey) }]);
 		
 		// TODO: error handling
 	}
 	
 	public static async Task Delete(string endpoint, string body, bool skipAuth = false) {
-		Response response = await Http.DeleteAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, PrivateKey) }]);
+		Response response = await Http.DeleteAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}", body, skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(body, Constants.PrivateKey) }]);
 		
 		// TODO: error handling
 	}

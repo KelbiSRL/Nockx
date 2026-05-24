@@ -1,4 +1,8 @@
+using System.IO;
+using Org.BouncyCastle.Crypto;
+using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Math;
+using Org.BouncyCastle.OpenSsl;
 
 namespace SecureChat.Util;
 
@@ -11,4 +15,12 @@ public static class Constants {
 	public const int KEY_SIZE_BITS = 2048;
 	public const int KEY_SIZE_BYTES = KEY_SIZE_BITS / 8;
 	public static readonly BigInteger KEY_EXPONENT = new ("10001", 16);
+	
+	public static readonly RsaKeyParameters PrivateKey;
+
+	static Constants() {
+		using StreamReader reader = File.OpenText(PrivateKeyFile);
+		PemReader pemReader = new (reader);
+		PrivateKey = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
+	}
 }

@@ -12,6 +12,8 @@ using System.Threading.Tasks;
 using System.Web;
 using Avalonia.Threading;
 using LessAnnoyingHttp;
+using Nockx.ApiModels.Request.MakeChatRead;
+using Nockx.ApiModels.Response.Message;
 using Nockx.Base;
 using Nockx.Base.ClassExtensions;
 using Nockx.Base.Util;
@@ -20,9 +22,12 @@ using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.OpenSsl;
 using Org.BouncyCastle.Pkcs;
 using OsNotifications;
+using SecureChat.ApiEndpoints;
+using SecureChat.ApiModelExtensions.Response.Message;
 using SecureChat.Audio;
 using SecureChat.Util;
 using SecureChat.Windows;
+using Message = SecureChat.Model.Message;
 
 namespace SecureChat;
 
@@ -108,7 +113,7 @@ public class MainWindowController {
 		}
 	}
 
-	private async Task InitializeWebsocket(bool isCalledFromUI, bool isReinitializing) {
+	private async Task InitializeWebsocket(bool isCalledFromUi, bool isReinitializing) {
 		using CancellationTokenSource cts = new (5000);
 		try {
 			await _webSocket.ConnectAsync(new Uri($"wss://{Settings.GetInstance().Hostname}:3240/ws"), cts.Token);
@@ -136,13 +141,13 @@ public class MainWindowController {
 			if (isReinitializing) {
 				timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 				string getVariables = $"requestingUser={HttpUtility.UrlEncode(keyBase64)}&timestamp={timestamp}&lastMessageId={_lastMessageId}";
-				Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/messages/all?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
+				Response response = await Http.GetAsync($"https://{Settings.GetInstance().Hostname}:3240/messages/all?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
 				JsonArray messagesJson = JsonNode.Parse(response.Body)!.AsArray();
 				RsaKeyParameters? foreignKey = _context.GetCurrentChatIdentity();
 				List<long> chatIds = messagesJson.DistinctBy(elem => elem!["chatId"]!.GetValue<long>()).Select(elem => elem!["chatId"]!.GetValue<long>()).ToList();
 				
 				// Flag chats as unread
-				Dispatcher.UIThread.InvokeAsync(() => {
+				await Dispatcher.UIThread.InvokeAsync(() => {
 					foreach (long chatId in chatIds)
 						_model.SetChatReadStatus(chatId, false);
 				});
@@ -152,7 +157,7 @@ public class MainWindowController {
 				
 				// Update current chat
 				if (foreignKey != null) {
-					DecryptedMessage[] messages = _context.ChatPanel.RetrieveUnretrievedMessages();
+					Model.Message[] messages = await _context.ChatPanel.RetrieveUnretrievedMessages();
 					if (messages.Length > 0) {
 						if (chatIds.Count == 0)
 							Sounds.Notification.Play();
@@ -168,11 +173,11 @@ public class MainWindowController {
 				}
 			}
 		} catch (OperationCanceledException) when (cts.IsCancellationRequested) {
-			if (!isCalledFromUI)
+			if (!isCalledFromUi)
 				return;
 			_context.ShowPopupWindowOnTop(new ErrorPopupWindow($"Websocket timeout ({Settings.GetInstance().Hostname})"));
 		} catch (WebSocketException) {
-			if (!isCalledFromUI)
+			if (!isCalledFromUi)
 				return;
 			_context.ShowPopupWindowOnTop(new ErrorPopupWindow($"Websocket could not be connected ({Settings.GetInstance().Hostname})"));
 		} catch (Exception e) {
@@ -257,21 +262,27 @@ public class MainWindowController {
 				 */
 				Dictionary<string, Action<JsonObject>> actions = new () {
 					["add"] = message => {
-						Message parsedMessage = Message.Parse(message);
-						bool isMessageAdded = AddMessage(parsedMessage);
+						MessageGetResponse? content = JsonSerializer.Deserialize<MessageGetResponse>(message["data"]!.GetValue<string>());
+						
+						Message? decryptedMessage = content?.DecryptToMessage();
+						if (decryptedMessage is null)
+							return;
+						
+						_lastMessageId = decryptedMessage.Id;
+						bool isMessageFocused = AddMessageFromWebsocket(decryptedMessage);
 
-						if (isMessageAdded) {
-							_lastMessageId = parsedMessage.Id;
+						if (isMessageFocused && _isWindowActivated) {
+							MakeChatReadRequest.Post(new MakeChatReadPostRequest {
+								ChatId = decryptedMessage.ChatId,
+								Key = PublicKey.ToBase64String(),
+								Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+							});
+						} else {
 							Sounds.Notification.Play();
-						} else if (TryDecryptMessage(parsedMessage, out DecryptedMessage? decryptedMessage)) {
-							_lastMessageId = decryptedMessage!.Id;
-							Sounds.Notification.Play();
-							if (!_isWindowActivated) {
-								try {
-									Notifications.ShowNotification(decryptedMessage.DisplayName, decryptedMessage.Body);
-								} catch (PlatformNotSupportedException e) {
-									Console.WriteLine(e);
-								}
+							try {
+								Notifications.ShowNotification(decryptedMessage.DisplayName, decryptedMessage.Body);
+							} catch (PlatformNotSupportedException e) {
+								Console.WriteLine(e);
 							}
 						}
 					},
@@ -365,7 +376,7 @@ public class MainWindowController {
 					}
 				};
 
-				JsonObject messageJson = JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!.AsObject();
+				JsonObject messageJson = JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!.AsObject(); // TODO: possibly send it as {"action": "someAction", "data": "{\"field1\": \"value1\"}"}, so that data can be parsed with JsonSerializer.Deserialize<SomeObject> instead of parsing, formatting and then parsing again
 				try {
 					actions[messageJson["action"]!.GetValue<string>()](messageJson);
 				} catch (Exception e) {
@@ -377,19 +388,18 @@ public class MainWindowController {
 		}
 	}
 
-	private bool AddMessage(Message message) {
-		_context.AddUser(message.ChatId, message.Sender, message.SenderDisplayName, false);
-		_model.UpdateName(message.ChatId, message.SenderDisplayName);
+	// There is nothing enforcing that the message came from the websocket, but it just makes it clearer where to use this method
+	private bool AddMessageFromWebsocket(Message message) {
+		_context.AddUser(message.ChatId, RsaKeyParametersExtension.FromBase64String(message.Sender), message.DisplayName, false);
+		_model.UpdateName(message.ChatId, message.DisplayName);
 
 		RsaKeyParameters? currentChatForeignPublicKey = _context.GetCurrentChatIdentity();
-		if (currentChatForeignPublicKey == null || !currentChatForeignPublicKey.Equals(message.Sender)) {
-			if (!message.IsRead)
-				_model.SetChatReadStatus(message.ChatId, false);
-			
+		if (currentChatForeignPublicKey is null || currentChatForeignPublicKey.ToBase64String() != message.Sender) {
+			_model.SetChatReadStatus(message.ChatId, false);
 			return false;
 		}
 
-		_context.ChatPanel.DecryptAndAddMessage(message);
+		_context.ChatPanel.AddMessage(message);
 		return true;
 	}
 
@@ -431,15 +441,4 @@ public class MainWindowController {
 	public void OnWindowActivated(object? sender, EventArgs e) => _isWindowActivated = true;
 
 	public void OnWindowDeactivated(object? sender, EventArgs e) => _isWindowActivated = false;
-
-	public bool TryDecryptMessage(Message message, out DecryptedMessage? decryptedMessage) {
-		DecryptedMessage uncheckedMessage = Cryptography.Decrypt(message, _privateKey, false);
-		if (Cryptography.Verify(uncheckedMessage.Body + uncheckedMessage.Timestamp, message.Signature, PublicKey, message.Sender, false)) {
-			decryptedMessage = uncheckedMessage;
-			return true;
-		}
-
-		decryptedMessage = null;
-		return false;
-	}
 }

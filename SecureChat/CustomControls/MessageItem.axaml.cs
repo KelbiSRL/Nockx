@@ -12,7 +12,16 @@ using System.Threading.Tasks;
 namespace SecureChat.CustomControls;
 
 public partial class MessageItem : UserControl {
-	public long Id { get; init; }
+	public long Id { // TODO: when Id is -1, show in the UI that the message has not been sent yet
+		get;
+		set {
+			if (field != -1)
+				throw new InvalidOperationException("Cannot change the ID of a MessageItem after it has been set");
+			
+			field = value;
+		}
+	} = -1;
+
 	public bool IsPersonal { get; init; }
 	public string SenderName {
 		get => _nameBlock.Text ?? "";
