@@ -1,15 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Web;
-using LessAnnoyingHttp;
+using Nockx.ApiModels.Request.Chat;
+using Nockx.ApiModels.Request.FriendRequest;
+using Nockx.ApiModels.Response.FriendRequest;
 using Nockx.Base;
 using Nockx.Base.ClassExtensions;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.OpenSsl;
+using SecureChat.ApiEndpoints;
+using SecureChat.ApiModelExtensions.Response.FriendRequest;
 using SecureChat.Util;
 
 namespace SecureChat.Panels;
@@ -35,63 +39,33 @@ public class FriendsPanelController {
 		}
 	}
 
-	public List<FriendRequest> GetFriends() {
-		string getVariables = $"key={HttpUtility.UrlEncode(PersonalPublicKey.ToBase64String())}&timestamp={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
-		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/friends?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(getVariables, _privateKey) }]);
-		//TODO: error popup when friends could not be retrieved
-		if (!response.IsSuccessful) {
-			Console.WriteLine(response.StatusCode);
-			return [];
-		}
-
-		List<FriendRequest> res = [];
-		JsonArray friends = JsonNode.Parse(response.Body)!.AsArray();
-		foreach (JsonNode? jsonNode in friends) {
-			JsonObject friendObject = jsonNode!.AsObject();
-			res.Add(FriendRequest.Parse(friendObject));
-		}
-		return res;
+	public async Task<List<FriendRequest>> GetFriendRequests() {
+		FriendRequestGetResponse[] response = await FriendRequestRequest.Get(HttpUtility.UrlEncode(PersonalPublicKey.ToBase64String()), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+		return response.Select(frgr => frgr.ToFriendRequest()).Where(fr => fr is not null).ToList()!;
+	}
+	
+	public async Task<List<FriendRequest>> GetFriends() {
+		FriendRequestGetResponse[] response = await FriendRequestRequest.GetFriends(HttpUtility.UrlEncode(PersonalPublicKey.ToBase64String()), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+		// Here we filter for Accepted being true, because in theory it could be true in the server's database without a proper signature. Then it should not be included here (ToFriendRequest makes it false when there is no valid signature).
+		return response.Select(frgr => frgr.ToFriendRequest()).Where(fr => fr is {Accepted: true}).ToList()!;
 	}
 
-	public void AcceptFriendRequest(FriendRequest friendRequest) {
-		friendRequest.Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-		string body = FriendRequest.Serialize(friendRequest);
-		Response response = Http.Put($"https://{Settings.GetInstance().Hostname}:3240/friends", body, [new Header { Name = "Signature", Value = Cryptography.Sign(body, _privateKey) }]);
-		if (!response.IsSuccessful) {
-			Console.WriteLine(response.StatusCode);
-		}
-	}
+	public async Task AcceptFriendRequest(FriendRequest friendRequest) => await FriendRequestRequest.Accept(new FriendRequestPutPostRequest {
+		ReceiverKey = friendRequest.ReceiverKey,
+		SenderKey = friendRequest.SenderKey,
+		ReceiverSignature = Cryptography.Sign($"s{friendRequest.SenderKey}r{friendRequest.ReceiverKey}", Constants.PrivateKey), // TODO: put timestamp in here
+		Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+	});
 
-	public void DeleteFriendRequest(string personalKey, string foreignKey) {
-		JsonObject jsonObject = new () {
-			["personalKey"] = personalKey,
-			["foreignKey"] = foreignKey,
-			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-		};
-		string body = JsonSerializer.Serialize(jsonObject);
+	public async Task DeleteFriendRequest(string foreignKey) => await FriendRequestRequest.Delete(new FriendRequestDeleteRequest {
+		ForeignKey = foreignKey,
+		PersonalKey = PersonalPublicKey.ToBase64String(),
+		Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+	});
 
-		Response response = Http.Delete($"https://{Settings.GetInstance().Hostname}:3240/friends", body, [new Header { Name = "Signature", Value = Cryptography.Sign(body, _privateKey) }]);
-		if (!response.IsSuccessful) {
-			Console.WriteLine(response.StatusCode);
-			Console.WriteLine(response.Body);
-		}
-	}
-
-	public long RegisterChat(string foreignKey) {
-		JsonObject chatObj = new () {
-			["user1"] = new JsonObject { ["key"] = PersonalPublicKey.ToBase64String() },
-			["user2"] = new JsonObject { ["key"] = foreignKey },
-			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-		};
-
-		string chatBody = JsonSerializer.Serialize(chatObj);
-		Response response = Http.Post($"https://{Settings.GetInstance().Hostname}:3240/chats", chatBody, [new Header { Name = "Signature", Value = Cryptography.Sign(chatBody, _privateKey) }]);
-		if (!response.IsSuccessful) {
-			Console.WriteLine(response.StatusCode);
-			Console.WriteLine(response.Body);
-			return -1;
-		}
-		
-		return long.Parse(response.Body);
-	}
+	public async Task<long> RegisterChat(string foreignKey) => await ChatRequest.Post(new ChatPostRequest {
+		ForeignKey = foreignKey,
+		PersonalKey = PersonalPublicKey.ToBase64String(),
+		Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+	});
 }
