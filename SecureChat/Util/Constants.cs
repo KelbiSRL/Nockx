@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Math;
@@ -15,6 +16,8 @@ public static class Constants {
 	public const int KEY_SIZE_BITS = 2048;
 	public const int KEY_SIZE_BYTES = KEY_SIZE_BITS / 8;
 	public static readonly BigInteger KEY_EXPONENT = new ("10001", 16);
+	
+	public static readonly JsonSerializerOptions IgnoreCase = new () { PropertyNameCaseInsensitive = true };
 	
 	public static readonly RsaKeyParameters PrivateKey;
 

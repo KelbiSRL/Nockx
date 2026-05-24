@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -11,12 +10,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 using Avalonia.Threading;
-using LessAnnoyingHttp;
+using Nockx.ApiModels.Request.FriendRequest;
 using Nockx.ApiModels.Request.MakeChatRead;
+using Nockx.ApiModels.Response.Chat;
 using Nockx.ApiModels.Response.Message;
 using Nockx.Base;
 using Nockx.Base.ClassExtensions;
-using Nockx.Base.Util;
 using Org.BouncyCastle.Crypto;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.OpenSsl;
@@ -65,51 +64,31 @@ public class MainWindowController {
 		Chats.Show(_context);
 		
 		// Check if new chats were created while offline
-		CheckForNewChats();
+		_ = CheckForNewChats();
 
-		long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-		string getVariables = $"requestingUser={HttpUtility.UrlEncode(PublicKey.ToBase64String())}&timestamp={timestamp}";
-		Response response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/messages/lastReceived?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
-		_lastMessageId = response.StatusCode == HttpStatusCode.NoContent ? -1 : JsonNode.Parse(response.Body)!["id"]!.GetValue<long>();
+		// TODO: convert this constructor to a static async method, so that this below doesn't lead to weird consequences
+		Task.Run(async () => {
+			MessageGetResponse? response = await MessageRequest.GetLastReceived(HttpUtility.UrlEncode(PublicKey.ToBase64String()), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+			_lastMessageId = response?.Id ?? -1;
 		
-		_webSocket = new ClientWebSocket();
-		_ = InitializeWebsocket(true, false);
+			_webSocket = new ClientWebSocket();
+			await InitializeWebsocket(true, false);
+		});
 	}
 
-	private void CheckForNewChats() {
-		string getVariables = $"key={HttpUtility.UrlEncode(PublicKey.ToBase64String())}&timestamp={DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
-		Response response = null!;
-		bool hasTimedOut = false;
-		try {
-			response = Http.Get($"https://{Settings.GetInstance().Hostname}:3240/chats?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(getVariables, _privateKey) }]);
-		} catch (TimeoutException) {
-			hasTimedOut = true;
-		}
+	private async Task CheckForNewChats() {
+		ChatGetResponse[] response = await ChatRequest.Get(HttpUtility.UrlEncode(PublicKey.ToBase64String()), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+		
+		foreach (ChatGetResponse responseElement in response) {
+			if (responseElement.IsGroupChat) // TODO: get this implemented
+				continue;
 
-		if (hasTimedOut || !response.IsSuccessful) {
-			_context.ShowPopupWindowOnTop(new ErrorPopupWindow($"Could not retrieve chats from server ({Settings.GetInstance().Hostname})"));
-			return;
-		}
-
-		JsonArray chats = JsonNode.Parse(response.Body)!.AsArray();
-		foreach (JsonNode? jsonNode in chats) {
-			JsonObject chatObject = jsonNode!.AsObject();
-			long chatId = chatObject["id"]!.GetValue<long>();
-			if (chatObject["user1"]!["key"]!.GetValue<string>() != PublicKey.ToBase64String()) {
-				RsaKeyParameters key = RsaKeyParametersExtension.FromBase64String(chatObject["user1"]!["key"]!.GetValue<string>());
-				string name = chatObject["user1"]!["displayName"]!.GetValue<string>();
-				
-				_context.AddUser(chatId, key, name, false);
-				_model.SetChatReadStatus(chatId, chatObject["isRead"]!.GetValue<bool>());
-				_model.UpdateName(chatId, name);
-			} else {
-				string key = chatObject["user2"]!["key"]!.GetValue<string>();
-				string name = chatObject["user2"]!["displayName"]!.GetValue<string>();
-
-				_context.AddUser(chatId, RsaKeyParametersExtension.FromBase64String(key), name, false);
-				_model.SetChatReadStatus(chatId, chatObject["isRead"]!.GetValue<bool>());
-				_model.UpdateName(chatId, name);
-			}
+			string foreignKey = responseElement.Members.First(s => s != PublicKey.ToBase64String());
+			string foreignName = await DisplayNameRequest.Get(foreignKey);
+			
+			_context.AddUser(responseElement.ChatId, RsaKeyParametersExtension.FromBase64String(foreignKey), foreignName, false);
+		//	_model.SetChatReadStatus(responseElement.ChatId, responseElement.); TODO: implement retrieving chat read status
+			_model.UpdateName(responseElement.ChatId, foreignName);
 		}
 	}
 
@@ -129,7 +108,7 @@ public class MainWindowController {
 
 			_keepAliveTimer = new Timer(_ => { // Send ping
 				try {
-					_webSocket.SendAsync((byte[]) [0x05], WebSocketMessageType.Binary, true, CancellationToken.None).Wait();
+					_webSocket.SendAsync((byte[]) [0x05], WebSocketMessageType.Binary, true, CancellationToken.None).GetAwaiter().GetResult();
 				} catch (Exception) {
 					// ignored
 				}
@@ -139,12 +118,11 @@ public class MainWindowController {
 
 			// Retrieve lost messages in case of reinitialization due to connection loss
 			if (isReinitializing) {
-				timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-				string getVariables = $"requestingUser={HttpUtility.UrlEncode(keyBase64)}&timestamp={timestamp}&lastMessageId={_lastMessageId}";
-				Response response = await Http.GetAsync($"https://{Settings.GetInstance().Hostname}:3240/messages/all?{getVariables}", [new Header { Name = "Signature", Value = Cryptography.Sign(timestamp.ToString(), _privateKey) }]);
-				JsonArray messagesJson = JsonNode.Parse(response.Body)!.AsArray();
+				MessageGetResponse[] response = await MessageRequest.GetAll(HttpUtility.UrlEncode(keyBase64), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), _lastMessageId);
+				_lastMessageId = response[^1].Id;
+				
 				RsaKeyParameters? foreignKey = _context.GetCurrentChatIdentity();
-				List<long> chatIds = messagesJson.DistinctBy(elem => elem!["chatId"]!.GetValue<long>()).Select(elem => elem!["chatId"]!.GetValue<long>()).ToList();
+				List<long> chatIds = response.DistinctBy(elem => elem.ChatId).Select(elem => elem.ChatId).ToList();
 				
 				// Flag chats as unread
 				await Dispatcher.UIThread.InvokeAsync(() => {
@@ -262,7 +240,7 @@ public class MainWindowController {
 				 */
 				Dictionary<string, Action<JsonObject>> actions = new () {
 					["add"] = message => {
-						MessageGetResponse? content = JsonSerializer.Deserialize<MessageGetResponse>(message["data"]!.GetValue<string>());
+						MessageGetResponse? content = JsonSerializer.Deserialize<MessageGetResponse>(message["data"]!.GetValue<string>(), Constants.IgnoreCase);
 						
 						Message? decryptedMessage = content?.DecryptToMessage();
 						if (decryptedMessage is null)
@@ -417,26 +395,12 @@ public class MainWindowController {
 		new CallRequestPopupWindow(PublicKey, foreignPublicKey, foreignDisplayName, timestamp).Show(_context);
 	}
 
-	public void SendFriendRequest(RsaKeyParameters publicKey) {
-		JsonObject body = new () {
-			["sender"] = new JsonObject {
-				["key"] = PublicKey.ToBase64String(),
-				["displayName"] = _model.DisplayName
-			},
-			["receiver"] = new JsonObject {
-				["key"] = publicKey.ToBase64String(),
-			},
-			["accepted"] = false,
-			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-		};
-		string json = JsonSerializer.Serialize(body);
-		Response response = Http.Post($"https://{Settings.GetInstance().Hostname}:3240/friends", json, [new Header { Name = "Signature", Value = Cryptography.Sign(json, _privateKey) }]);
-		if (!response.IsSuccessful) {
-			Console.WriteLine(response.Body);
-			_context.ShowPopupWindowOnTop(new ErrorPopupWindow($"Could not add friend on server ({Settings.GetInstance().Hostname})"));
-			return;
-		}
-	}
+	public async Task SendFriendRequest(RsaKeyParameters publicKey) => await FriendRequestRequest.Post(new FriendRequestPutPostRequest {
+		ReceiverKey = publicKey.ToBase64String(),
+		SenderKey = PublicKey.ToBase64String(),
+		SenderSignature = Cryptography.Sign($"s{PublicKey.ToBase64String()}r{publicKey.ToBase64String()}", Constants.PrivateKey),
+		Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+	});
 
 	public void OnWindowActivated(object? sender, EventArgs e) => _isWindowActivated = true;
 

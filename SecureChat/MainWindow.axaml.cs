@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Nockx.Base.ClassExtensions;
@@ -145,9 +146,7 @@ public partial class MainWindow : Window {
 		SetPressedButton(button);
 	}
 	
-	private void OnAddFriend(RsaKeyParameters publicKey) {
-		_controller.SendFriendRequest(publicKey);
-	}
+	private async Task OnAddFriend(RsaKeyParameters publicKey) => await _controller.SendFriendRequest(publicKey);
 	
 	private void OnRendered(object? sender, EventArgs e) {
 		_isRendered = true;

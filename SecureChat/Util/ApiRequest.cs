@@ -15,7 +15,7 @@ public static class ApiRequest {
 		if (Type.GetTypeCode(typeof(T)) is >= TypeCode.SByte and <= TypeCode.Decimal)
 			return (T) Convert.ChangeType(response.Body, typeof(T));
 
-		return JsonSerializer.Deserialize<T>(response.Body);
+		return JsonSerializer.Deserialize<T>(response.Body, Constants.IgnoreCase);
 	}
 
 	public static async Task<T?> Post<T>(string endpoint, string body, bool skipAuth = false) {
@@ -26,7 +26,7 @@ public static class ApiRequest {
 		if (Type.GetTypeCode(typeof(T)) is >= TypeCode.SByte and <= TypeCode.Decimal)
 			return (T) Convert.ChangeType(response.Body, typeof(T));
 
-		return JsonSerializer.Deserialize<T>(response.Body);
+		return JsonSerializer.Deserialize<T>(response.Body, Constants.IgnoreCase);
 	}
 	
 	public static async Task Post(string endpoint, string body, bool skipAuth = false) {
@@ -43,7 +43,7 @@ public static class ApiRequest {
 		if (Type.GetTypeCode(typeof(T)) is >= TypeCode.SByte and <= TypeCode.Decimal)
 			return (T) Convert.ChangeType(response.Body, typeof(T));
 
-		return JsonSerializer.Deserialize<T>(response.Body);
+		return JsonSerializer.Deserialize<T>(response.Body, Constants.IgnoreCase);
 	}
 	
 	public static async Task Put(string endpoint, string body, bool skipAuth = false) {

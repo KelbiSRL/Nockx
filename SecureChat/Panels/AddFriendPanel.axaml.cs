@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Nockx.Base.ClassExtensions;
@@ -8,7 +9,7 @@ using SecureChat.Windows;
 namespace SecureChat.Panels;
 
 public partial class AddFriendPanel : StackPanel, IContentPanel {
-	public delegate void DataCallback(RsaKeyParameters publicKey);
+	public delegate Task DataCallback(RsaKeyParameters publicKey);
 
 	private readonly TextBox _keyTextBox;
 
@@ -19,7 +20,7 @@ public partial class AddFriendPanel : StackPanel, IContentPanel {
 	}
 
 	public void SetOnEnter(DataCallback callback) {
-		_keyTextBox!.KeyDown += (_, args) => {
+		_keyTextBox.KeyDown += (_, args) => {
 			if (args.Key == Key.Enter) {
 				RsaKeyParameters rsaKeyParameters;
 				try {
