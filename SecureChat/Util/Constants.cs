@@ -18,12 +18,17 @@ public static class Constants {
 	public static readonly BigInteger KEY_EXPONENT = new ("10001", 16);
 	
 	public static readonly JsonSerializerOptions IgnoreCase = new () { PropertyNameCaseInsensitive = true };
-	
-	public static readonly RsaKeyParameters PrivateKey;
 
-	static Constants() {
-		using StreamReader reader = File.OpenText(PrivateKeyFile);
-		PemReader pemReader = new (reader);
-		PrivateKey = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
+	public static RsaKeyParameters PrivateKey {
+		get {
+			if (field is not null)
+				return field;
+			
+			using StreamReader reader = File.OpenText(PrivateKeyFile);
+			PemReader pemReader = new (reader);
+			field = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
+
+			return field;
+		}
 	}
 }

@@ -108,18 +108,18 @@ public partial class MessageItem : UserControl {
 	private void NameBlock_OnPointerEntered(object? sender, PointerEventArgs e) {
 		_isPointerOverName = true;
 
-		Task.Run(() => {
-			Task.Delay(500).Wait();
+		Task.Run(async () => {
+			await Task.Delay(500);
 			if (!_isPointerOverName)
 				return;
 
-			Dispatcher.UIThread.InvokeAsync(() => {
+			await Dispatcher.UIThread.InvokeAsync(() => {
 				Point position = e.GetPosition(this);
 				_tooltip.HorizontalOffset = position.X;
 				_tooltip.VerticalOffset = position.Y;
 				_tooltip.IsOpen = true;
 			});
-		});
+		}).CatchExceptions();
 	}
 
 	private void NameBlock_OnPointerExited(object? sender, PointerEventArgs e) {

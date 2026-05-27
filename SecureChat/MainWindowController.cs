@@ -24,6 +24,7 @@ using OsNotifications;
 using SecureChat.ApiEndpoints;
 using SecureChat.ApiModelExtensions.Response.Message;
 using SecureChat.Audio;
+using SecureChat.ClassExtensions;
 using SecureChat.Util;
 using SecureChat.Windows;
 using Message = SecureChat.Model.Message;
@@ -59,12 +60,9 @@ public class MainWindowController {
 			PemReader pemReader = new (reader);
 			_privateKey = (RsaKeyParameters) ((AsymmetricCipherKeyPair) pemReader.ReadObject()).Private;
 		}
-
-		// Load chats from file
-		Chats.Show(_context);
 		
 		// Check if new chats were created while offline
-		_ = CheckForNewChats();
+		CheckForNewChats().CatchExceptions();
 
 		// TODO: convert this constructor to a static async method, so that this below doesn't lead to weird consequences
 		Task.Run(async () => {
@@ -73,7 +71,7 @@ public class MainWindowController {
 		
 			_webSocket = new ClientWebSocket();
 			await InitializeWebsocket(true, false);
-		});
+		}).CatchExceptions();
 	}
 
 	private async Task CheckForNewChats() {
@@ -84,8 +82,14 @@ public class MainWindowController {
 				continue;
 
 			string foreignKey = responseElement.Members.First(s => s != PublicKey.ToBase64String());
-			string foreignName = await DisplayNameRequest.Get(foreignKey);
-			
+			// TODO: actually always get the name
+			string foreignName = foreignKey;
+			try {
+				foreignName = await DisplayNameRequest.Get(foreignKey);
+			} catch (Exception) {
+				
+			}
+
 			_context.AddUser(responseElement.ChatId, RsaKeyParametersExtension.FromBase64String(foreignKey), foreignName, false);
 		//	_model.SetChatReadStatus(responseElement.ChatId, responseElement.); TODO: implement retrieving chat read status
 			_model.UpdateName(responseElement.ChatId, foreignName);
@@ -191,7 +195,7 @@ public class MainWindowController {
 
 			Timer timer = new (_ => {
 				if (_webSocket.State != WebSocketState.Open && !_isWebsocketReinitializing)
-					ReinitializeWebsocket().Wait();
+					ReinitializeWebsocket().GetAwaiter().GetResult();
 			}, null, 0, 5000);
 
 			CancellationTokenSource websocketAutoCloseTokenSource = new ();

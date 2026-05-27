@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using SecureChat.ClassExtensions;
 
 namespace SecureChat.Audio;
 
@@ -43,54 +44,45 @@ public class Sound {
 		_data = reader.ReadBytes(dataSize);
 	}
 
-	public unsafe void Play() {
-		Task.Run(() => {
-			try {
-				int buffer = AL.GenBuffer();
-				int source = AL.GenSource();
+	public unsafe void Play() => Task.Run(() => {
+		int buffer = AL.GenBuffer();
+		int source = AL.GenSource();
 
-				fixed (void *dataPointer = _data)
-					AL.BufferData(buffer, _format, dataPointer, _data.Length, _sampleRate);
+		fixed (void *dataPointer = _data)
+			AL.BufferData(buffer, _format, dataPointer, _data.Length, _sampleRate);
 
-				AL.Source(source, ALSourcei.Buffer, buffer);
+		AL.Source(source, ALSourcei.Buffer, buffer);
 
-				AL.SourcePlay(source);
+		AL.SourcePlay(source);
 
-				Thread.Sleep((int) ((long) _data.Length * 1010 / _sampleRate));
+		Thread.Sleep((int) ((long) _data.Length * 1010 / _sampleRate));
 
-				AL.DeleteSource(source);
-				AL.DeleteBuffer(buffer);
-			} catch (Exception e) {
-				Console.WriteLine(e);
-			}
-		});
-	}
+		AL.DeleteSource(source);
+		AL.DeleteBuffer(buffer);
+	}).CatchExceptions();
 
+	// TODO: make sure it can't be called while it's still playing. It should probably continue playing though unless StopRepeat got called just as many times as Repeat. Also, the Thread.Sleep should be canceled when StopRepeat is called, so it should probably become a Task.Delay with a cancellation token
 	public unsafe void Repeat() {
 		_doStopRepeat = false;
 		Task.Run(() => {
-			try {
-				int buffer = AL.GenBuffer();
-				_source = AL.GenSource();
+			int buffer = AL.GenBuffer();
+			_source = AL.GenSource();
 
-				fixed (void *dataPointer = _data)
-					AL.BufferData(buffer, _format, dataPointer, _data.Length, _sampleRate);
+			fixed (void *dataPointer = _data)
+				AL.BufferData(buffer, _format, dataPointer, _data.Length, _sampleRate);
 
-				AL.Source(_source, ALSourcei.Buffer, buffer);
+			AL.Source(_source, ALSourcei.Buffer, buffer);
 
-				while (!_doStopRepeat) {
-					AL.SourceRewind(_source);
-					AL.SourcePlay(_source);
+			while (!_doStopRepeat) {
+				AL.SourceRewind(_source);
+				AL.SourcePlay(_source);
 
-					Thread.Sleep((int) ((long) _data.Length * 1000 / _sampleRate));
-				}
-
-				AL.DeleteSource(_source);
-				AL.DeleteBuffer(buffer);
-			} catch (Exception e) {
-				Console.WriteLine(e);
+				Thread.Sleep((int) ((long) _data.Length * 1000 / _sampleRate));
 			}
-		});
+
+			AL.DeleteSource(_source);
+			AL.DeleteBuffer(buffer);
+		}).CatchExceptions();
 	}
 
 	public void StopRepeat() {

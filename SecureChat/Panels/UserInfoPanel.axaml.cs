@@ -7,6 +7,7 @@ using Spinner = SecureChat.CustomControls.Spinner;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using Nockx.Base.ClassExtensions;
+using SecureChat.ClassExtensions;
 
 namespace SecureChat.Panels;
 
@@ -41,7 +42,7 @@ public partial class UserInfoPanel : StackPanel, IContentPanel {
 				Spinner.Spin(); // this does not work when actually pressing the button, because an animation is then already playing on the UI thread
 				Dispatcher.UIThread.Invoke(() => _controller.SetDisplayName(DisplayNameTextBox.Text));
 				Spinner.Success();
-			});
+			}).CatchExceptions();
 		};
 
 		connectAppButton.Click += ConnectAppButton_OnClick;

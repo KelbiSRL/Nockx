@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -6,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Nockx.Base.ClassExtensions;
+using SecureChat.ClassExtensions;
 using SecureChat.ExtendedControls;
 using SecureChat.Model;
 using SecureChat.Util;
@@ -32,10 +34,17 @@ public partial class FriendsPanel : DockPanel, IContentPanel {
 		_controller.PersonalPublicKey = context.PublicKey;
 
 		Task.Run(async () => {
-			List<FriendRequest> friends = await _controller.GetFriends();
-			foreach (FriendRequest friend in friends)
-				AddFriend(friend, context);
-		});
+			try {
+				List<FriendRequest> friends = await _controller.GetFriendRequests();
+				friends.AddRange(await _controller.GetFriends());
+				await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
+					foreach (FriendRequest friend in friends)
+						AddFriend(friend, context);
+				});
+			} catch (Exception e) {
+				Console.WriteLine(e);
+			}
+		}).CatchExceptions();
 		
 		_isShowCalled = true;
 	}

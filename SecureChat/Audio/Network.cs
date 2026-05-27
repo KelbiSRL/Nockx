@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using Nockx.Base;
+using SecureChat.ClassExtensions;
 
 namespace SecureChat.Audio;
 
@@ -16,13 +17,13 @@ public class Network(Network.DataReceivedCallback dataReceivedCallback, IPEndPoi
 	private byte[]? _key;
 
 	public void Run() {
-		Task.Run(() => {
+		Task.Run(async () => {
 			IPEndPoint endPoint = new (IPAddress.Any, 0);
 			
 			try {
 				string[] portAndHash;
 				do {
-					_socket.Send(Encoding.UTF8.GetBytes("PING"), 4, endpoint);
+					await _socket.SendAsync("PING"u8.ToArray(), 4, endpoint);
 
 					// The port needs to be retrieved from the server, because in certain networks, the socket port here can differ from the socket port at the modem
 					byte[] data = _socket.Receive(ref endPoint); // TODO: test what happens when the server doesn't respond
@@ -46,7 +47,7 @@ public class Network(Network.DataReceivedCallback dataReceivedCallback, IPEndPoi
 			} catch (Exception e) {
 				Console.WriteLine(e);
 			}
-		});
+		}).CatchExceptions();
 	}
 
 	public void Send(byte[] data, int length) {

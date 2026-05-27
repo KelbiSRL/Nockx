@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -17,6 +18,7 @@ using Org.BouncyCastle.Security;
 using OsNotifications;
 using SecureChat.ApiEndpoints;
 using SecureChat.Audio;
+using SecureChat.ClassExtensions;
 using SecureChat.Util;
 using SecureChat.Windows;
 
@@ -31,30 +33,12 @@ public partial class App : Application {
 	private readonly List<Timer> _timers = [];
 	
 	public override void Initialize() {
-		Chats.LoadOrDefault(Constants.ChatsFile);
-		
 		Settings.LoadOrDefault(Constants.SettingsFile);
-		
-		Response response = Http.Get("https://api.github.com/repos/DemonExposer/Nockx/releases/latest", [new Header { Name = "User-Agent", Value = "Nockx-Client" }]);
-		if (response.IsSuccessful) {
-			JsonObject releaseObj = JsonNode.Parse(response.Body)!.AsObject();
-			if (releaseObj["name"]!.GetValue<string>() != Version) {
-				foreach (JsonNode? node in releaseObj["assets"]!.AsArray()) {
-					// e.g. "SecureChat_linux-x64.zip" in this case it takes everything after the underscore and removes ".zip" (4 characters)
-					if (node!["name"]!.GetValue<string>().Split("_")[1][..^4] != System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier)
-						continue;
-					
-					_doUpdate = true;
-					_releaseFileObject = node.AsObject();
-				}
-			}
-		}
 		
 		GlobalPlaybackDevice.Initialize();
 		Notifications.SetGuiApplication(true);
 		Notifications.WindowsAudioSource = null;
 		
-		CheckOrGenerateKeys();
 		AvaloniaXamlLoader.Load(this);
 	}
 
@@ -111,6 +95,25 @@ public partial class App : Application {
 	}
 
 	public override void OnFrameworkInitializationCompleted() {
+		Task.Run(() => {
+			Response response = Http.Get("https://api.github.com/repos/KelbiSRL/Nockx/releases/latest", [new Header { Name = "User-Agent", Value = "Nockx-Client" }]);
+			if (response.IsSuccessful) {
+				JsonObject releaseObj = JsonNode.Parse(response.Body)!.AsObject();
+				if (releaseObj["name"]!.GetValue<string>() != Version) {
+					foreach (JsonNode? node in releaseObj["assets"]!.AsArray()) {
+						// e.g. "SecureChat_linux-x64.zip" in this case it takes everything after the underscore and removes ".zip" (4 characters)
+						if (node!["name"]!.GetValue<string>().Split("_")[1][..^4] != System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier)
+							continue;
+
+						_doUpdate = true;
+						_releaseFileObject = node.AsObject();
+					}
+				}
+			}
+			
+			CheckOrGenerateKeys();
+		}).GetAwaiter().GetResult();
+
 		if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
 			desktop.Exit += (_, _) => {
 				GlobalPlaybackDevice.Close();
@@ -121,7 +124,7 @@ public partial class App : Application {
 				desktop.MainWindow = new ErrorPopupWindow("Private key was not found, whereas public key was found");
 			} else if (_doUpdate) {
 				desktop.MainWindow = new UpdateWindow();
-				((UpdateWindow) desktop.MainWindow!).Update(_releaseFileObject);
+				((UpdateWindow) desktop.MainWindow!).Update(_releaseFileObject).CatchExceptions();
 			} else {
 				desktop.MainWindow = new MainWindow();
 			}

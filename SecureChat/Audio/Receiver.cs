@@ -4,6 +4,7 @@ using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenTK.Audio.OpenAL;
+using SecureChat.ClassExtensions;
 
 namespace SecureChat.Audio;
 
@@ -26,7 +27,7 @@ public class Receiver {
 
 			Buffer.BlockCopy(data, 0, buffer, 0, data.Length);
 			if (!_doneOnce) {
-				Task.Run(() => PlayAudio(buffer, data.Length));
+				Task.Run(() => PlayAudio(buffer, data.Length)).CatchExceptions();
 				_doneOnce = true;
 			} else {
 				AddBuffer(buffer, data.Length);

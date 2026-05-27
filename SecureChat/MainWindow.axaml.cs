@@ -119,8 +119,6 @@ public partial class MainWindow : Window {
 		if (Model.ContainsChat(chatId))
 			return;
 
-		Chats.Add(publicKey, name);
-
 		Button chatButton = new ();
 		chatButton.Classes.Add("chat_selector");
 

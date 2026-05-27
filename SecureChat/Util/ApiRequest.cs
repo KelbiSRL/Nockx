@@ -6,6 +6,7 @@ using Nockx.Base;
 
 namespace SecureChat.Util;
 
+// TODO: Stack traces are lost with all this async code. If possible (probably not) fix this, so that errors are always logged properly with stacktraces to log files. Otherwise, at least log the full request.
 public static class ApiRequest {
 	public static async Task<T?> Get<T>(string endpoint, string vars, bool skipAuth = false) {
 		Response response = await Http.GetAsync($"https://{Settings.GetInstance().Hostname}:3240/{endpoint}?{vars}", skipAuth ? [] : [new Header { Name = "Signature", Value = Cryptography.Sign(vars, Constants.PrivateKey) }]);

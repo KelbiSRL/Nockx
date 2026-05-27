@@ -49,13 +49,20 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 						return;
 					if (_mainWindowModel == null)
 						throw new InvalidOperationException("Cannot add message before _mainWindowModel is set using SetMainWindowModel");
-					
+
 					MessageItem messageItem = AddMessage(new Message { Body = messageBox.Text, ChatId = Chat.Id, Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Id = -1, Sender = _controller.PersonalPublicKey.ToBase64String(), DisplayName = _mainWindowModel.DisplayName });
 					Task.Run(async () => {
-						messageItem?.Id = await _controller.SendMessage(messageBox.Text); 
-					});
-					
-					messageBox.Text = null;
+						if (messageItem is null)
+							return;
+						
+						string messageBoxContent = await Dispatcher.UIThread.InvokeAsync(() => {
+							string text = messageBox.Text;
+							messageBox.Text = null;
+							return text;
+						});
+						long messageId = await _controller.SendMessage(messageBoxContent);
+						await Dispatcher.UIThread.InvokeAsync(() => messageItem.Id = messageId);
+					}).CatchExceptions();
 					break;
 				case Key.CapsLock:
 					if (messageBox.SelectionStart > messageBox.SelectionEnd)
@@ -194,7 +201,7 @@ public partial class ChatPanel : DockPanel, IContentPanel {
 				_messagePanel.Children.Remove(spinner);
 				messages.ToList().ForEach(message => AddMessage(message));
 			});
-		});
+		}).CatchExceptions();
 
 		_callButton.Click += _controller.OnCallButtonClicked;
 
