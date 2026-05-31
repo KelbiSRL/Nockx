@@ -186,187 +186,183 @@ public class MainWindowController {
 	}
 
 	public async Task ListenOnWebsocket() {
-		try {
-			while (!_isWebsocketInitialized)
-				await Task.Delay(1000);
+		while (!_isWebsocketInitialized)
+			await Task.Delay(1000);
 
-			const int arrSize = 1024;
-			byte[] buffer = new byte[arrSize];
+		const int arrSize = 1024;
+		byte[] buffer = new byte[arrSize];
 
-			Timer timer = new (_ => {
-				if (_webSocket.State != WebSocketState.Open && !_isWebsocketReinitializing)
-					ReinitializeWebsocket().GetAwaiter().GetResult();
-			}, null, 0, 5000);
+		Timer timer = new (_ => {
+			if (_webSocket.State != WebSocketState.Open && !_isWebsocketReinitializing)
+				ReinitializeWebsocket().GetAwaiter().GetResult();
+		}, null, 0, 5000);
 
-			CancellationTokenSource websocketAutoCloseTokenSource = new ();
-			Task.Run(async () => {
-				while (true) try {
-					await Task.Delay(10000, websocketAutoCloseTokenSource.Token);
-					if (_webSocket.State == WebSocketState.Open)
-						await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "timeout", CancellationToken.None);
-				} catch (Exception) {
-					websocketAutoCloseTokenSource.Dispose();
-					websocketAutoCloseTokenSource = new CancellationTokenSource();
-				}
-			});
-			
-			while (true) {
-				bool doContinue = false;
-				List<byte> bytes = [];
-				WebSocketReceiveResult result;
-				try {
-					if (!_isWebsocketInitialized)
-						throw new WebSocketException();
-
-					do {
-						result = await _webSocket.ReceiveAsync(buffer, CancellationToken.None);
-
-						if (result is { MessageType: WebSocketMessageType.Binary, Count: 1 } && buffer[0] == 0x06) {
-							await websocketAutoCloseTokenSource.CancelAsync();
-							doContinue = true;
-							break;
-						}
-						bytes.AddRange(buffer[..result.Count]);
-					} while (result.Count == arrSize);
-				} catch (Exception e) {
-					Console.WriteLine(e.ToString());
-					await Task.Delay(500);
-					continue;
-				}
-				
-				if (doContinue)
-					continue;
-
-				/*
-				 * TODO: make sure that no feedback is given on whether ciphertext is correct or not. Let it fail silently if incorrect.
-				 * Also make sure that any time plaintext is received, there is a signature which matches the plaintext, NOT JUST THE TIMESTAMP.
-				 * Possibly check this in other sections of the code too
-				 */
-				Dictionary<string, Action<JsonObject>> actions = new () {
-					["add"] = message => {
-						MessageGetResponse? content = JsonSerializer.Deserialize<MessageGetResponse>(message["data"]!.GetValue<string>(), Constants.IgnoreCase);
-						
-						Message? decryptedMessage = content?.DecryptToMessage();
-						if (decryptedMessage is null)
-							return;
-						
-						_lastMessageId = decryptedMessage.Id;
-						bool isMessageFocused = AddMessageFromWebsocket(decryptedMessage);
-
-						if (isMessageFocused && _isWindowActivated) {
-							MakeChatReadRequest.Post(new MakeChatReadPostRequest {
-								ChatId = decryptedMessage.ChatId,
-								Key = PublicKey.ToBase64String(),
-								Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-							});
-						} else {
-							Sounds.Notification.Play();
-							try {
-								Notifications.ShowNotification(decryptedMessage.DisplayName, decryptedMessage.Body);
-							} catch (PlatformNotSupportedException e) {
-								Console.WriteLine(e);
-							}
-						}
-					},
-					["delete"] = DeleteMessage,
-					["callAccepted"] = message => { // TODO: test this
-						string senderKeyBase64 = message["sender"]!.GetValue<string>();
-						long timestamp = message["timestamp"]!.GetValue<long>();
-						string signature = message["signature"]!.GetValue<string>();
-						
-						if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
-							return;
-						
-						// TODO: sign the unencrypted key in the signature instead
-						if (!Cryptography.Verify(senderKeyBase64 + timestamp, signature, null, RsaKeyParametersExtension.FromBase64String(senderKeyBase64), false))
-							return;
-						
-						if (_context.CallPopupWindow != null && _context.CallPopupWindow.ForeignKey.ToBase64String() == senderKeyBase64)
-							_context.CallPopupWindow.OnOtherPersonJoined();
-					},
-					["callStart"] = message => {
-						Sounds.Ringtone.Repeat();
-
-						string senderKeyBase64 = message["sender"]!["key"]!.GetValue<string>();
-						string displayName = message["sender"]!["displayName"]!.GetValue<string>();
-						long timestamp = message["timestamp"]!.GetValue<long>();
-						string signature = message["signature"]!.GetValue<string>();
-
-						if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
-							return;
-						
-						// TODO: check whether caller is a friend and sign the unencrypted key in the signature instead
-						if (!Cryptography.Verify(senderKeyBase64 + timestamp, signature, null, RsaKeyParametersExtension.FromBase64String(senderKeyBase64), false))
-							return;
-						
-						ShowCallPrompt(RsaKeyParametersExtension.FromBase64String(senderKeyBase64), displayName, timestamp);
-					},
-					["callClose"] = message => {
-						if (CallWindow == null)
-							return;
-						
-						if (message["sender"]!.GetValue<string>() == CallWindow.ForeignKey.ToBase64String())
-							CallWindow.Close();
-					},
-					["privateKeyRequest"] = message => {
-						string senderKeyBase64 = message["sender"]!.GetValue<string>();
-						RsaKeyParameters foreignPublicKey = RsaKeyParametersExtension.FromBase64String(senderKeyBase64);
-						long timestamp = message["timestamp"]!.GetValue<long>();
-						string signature = message["signature"]!.GetValue<string>();
-
-						if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
-							return;
-
-						if (!Cryptography.Verify(timestamp.ToString(), signature, null, foreignPublicKey, false))
-							return;
-
-						byte[] privateKeyBytes = PrivateKeyInfoFactory.CreatePrivateKeyInfo(_privateKey).GetEncoded();
-						byte[] aesKey = Cryptography.GenerateAesKey();
-						byte[] cipherBytes = Cryptography.EncryptWithAes(privateKeyBytes, privateKeyBytes.Length, aesKey);
-						byte[] encryptedKey = Cryptography.EncryptAesKey(aesKey, foreignPublicKey);
-
-						byte[] qrData = new byte[Cryptography.AesKeyLength + cipherBytes.Length];
-						Buffer.BlockCopy(encryptedKey, 0, qrData, 0, Cryptography.AesKeyLength);
-						Buffer.BlockCopy(cipherBytes, 0, qrData, Cryptography.AesKeyLength, cipherBytes.Length);
-
-						_context.UserInfoPanel.ShowQrCodeConfirmationWindow(senderKeyBase64, qrData);
-					},
-					["addFriendRequest"] = friendRequest => {
-						FriendRequest request = new () {
-							Accepted = false,
-							SenderKey = friendRequest["sender"]!["key"]!.GetValue<string>(),
-							SenderName = friendRequest["sender"]!["displayName"]!.GetValue<string>(),
-							ReceiverKey = PublicKey.ToBase64String()
-						};
-						
-						_context.AddFriendRequest(request);
-						
-						Sounds.Notification.Play();
-						if (!_isWindowActivated) {
-							try {
-								Notifications.ShowNotification("Friend request", $"{request.SenderName} has sent you a friend request");
-							} catch (PlatformNotSupportedException e) {
-								Console.WriteLine(e);
-							}
-						}
-					},
-					["acceptFriendRequest"] = friendRequest => {
-						// TODO: handle this
-					},
-					["removeFriendRequest"] = friendRequest => { // TODO: possibly add verification here, so that person B can't remove person A's friend request. The problem is that the server can spoof this anyway at all times even with verifications
-						_context.RemoveFriendRequest(friendRequest["sender"]!.GetValue<string>());
-					}
-				};
-
-				JsonObject messageJson = JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!.AsObject(); // TODO: possibly send it as {"action": "someAction", "data": "{\"field1\": \"value1\"}"}, so that data can be parsed with JsonSerializer.Deserialize<SomeObject> instead of parsing, formatting and then parsing again
-				try {
-					actions[messageJson["action"]!.GetValue<string>()](messageJson);
-				} catch (Exception e) {
-					Console.WriteLine(e);
-				}
+		CancellationTokenSource websocketAutoCloseTokenSource = new ();
+		Task.Run(async () => {
+			while (true) try {
+				await Task.Delay(10000, websocketAutoCloseTokenSource.Token);
+				if (_webSocket.State == WebSocketState.Open)
+					await _webSocket.CloseAsync(WebSocketCloseStatus.NormalClosure, "timeout", CancellationToken.None);
+			} catch (Exception) {
+				websocketAutoCloseTokenSource.Dispose();
+				websocketAutoCloseTokenSource = new CancellationTokenSource();
 			}
-		} catch (Exception e) {
-			Console.WriteLine(e);
+		});
+		
+		while (true) {
+			bool doContinue = false;
+			List<byte> bytes = [];
+			WebSocketReceiveResult result;
+			try {
+				if (!_isWebsocketInitialized)
+					throw new WebSocketException();
+
+				do {
+					result = await _webSocket.ReceiveAsync(buffer, CancellationToken.None);
+
+					if (result is { MessageType: WebSocketMessageType.Binary, Count: 1 } && buffer[0] == 0x06) {
+						await websocketAutoCloseTokenSource.CancelAsync();
+						doContinue = true;
+						break;
+					}
+					bytes.AddRange(buffer[..result.Count]);
+				} while (result.Count == arrSize);
+			} catch (Exception e) {
+				Console.WriteLine(e.ToString());
+				await Task.Delay(500);
+				continue;
+			}
+			
+			if (doContinue)
+				continue;
+
+			/*
+			 * TODO: make sure that no feedback is given on whether ciphertext is correct or not. Let it fail silently if incorrect.
+			 * Also make sure that any time plaintext is received, there is a signature which matches the plaintext, NOT JUST THE TIMESTAMP.
+			 * Possibly check this in other sections of the code too
+			 */
+			Dictionary<string, Action<JsonObject>> actions = new () {
+				["add"] = message => {
+					MessageGetResponse? content = JsonSerializer.Deserialize<MessageGetResponse>(message["data"]!.GetValue<string>(), Constants.IgnoreCase);
+					
+					Message? decryptedMessage = content?.DecryptToMessage();
+					if (decryptedMessage is null)
+						return;
+					
+					_lastMessageId = decryptedMessage.Id;
+					bool isMessageFocused = AddMessageFromWebsocket(decryptedMessage);
+
+					if (isMessageFocused && _isWindowActivated) {
+						MakeChatReadRequest.Post(new MakeChatReadPostRequest {
+							ChatId = decryptedMessage.ChatId,
+							Key = PublicKey.ToBase64String(),
+							Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+						}).CatchExceptions();
+					} else {
+						Sounds.Notification.Play();
+						try {
+							Notifications.ShowNotification(decryptedMessage.DisplayName, decryptedMessage.Body);
+						} catch (PlatformNotSupportedException e) {
+							Console.WriteLine(e);
+						}
+					}
+				},
+				["delete"] = DeleteMessage,
+				["callAccepted"] = message => { // TODO: test this
+					string senderKeyBase64 = message["sender"]!.GetValue<string>();
+					long timestamp = message["timestamp"]!.GetValue<long>();
+					string signature = message["signature"]!.GetValue<string>();
+					
+					if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
+						return;
+					
+					// TODO: sign the unencrypted key in the signature instead
+					if (!Cryptography.Verify(senderKeyBase64 + timestamp, signature, null, RsaKeyParametersExtension.FromBase64String(senderKeyBase64), false))
+						return;
+					
+					if (_context.CallPopupWindow != null && _context.CallPopupWindow.ForeignKey.ToBase64String() == senderKeyBase64)
+						_context.CallPopupWindow.OnOtherPersonJoined();
+				},
+				["callStart"] = message => {
+					Sounds.Ringtone.Repeat();
+
+					string senderKeyBase64 = message["sender"]!["key"]!.GetValue<string>();
+					string displayName = message["sender"]!["displayName"]!.GetValue<string>();
+					long timestamp = message["timestamp"]!.GetValue<long>();
+					string signature = message["signature"]!.GetValue<string>();
+
+					if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
+						return;
+					
+					// TODO: check whether caller is a friend and sign the unencrypted key in the signature instead
+					if (!Cryptography.Verify(senderKeyBase64 + timestamp, signature, null, RsaKeyParametersExtension.FromBase64String(senderKeyBase64), false))
+						return;
+					
+					ShowCallPrompt(RsaKeyParametersExtension.FromBase64String(senderKeyBase64), displayName, timestamp);
+				},
+				["callClose"] = message => {
+					if (CallWindow == null)
+						return;
+					
+					if (message["sender"]!.GetValue<string>() == CallWindow.ForeignKey.ToBase64String())
+						CallWindow.Close();
+				},
+				["privateKeyRequest"] = message => {
+					string senderKeyBase64 = message["sender"]!.GetValue<string>();
+					RsaKeyParameters foreignPublicKey = RsaKeyParametersExtension.FromBase64String(senderKeyBase64);
+					long timestamp = message["timestamp"]!.GetValue<long>();
+					string signature = message["signature"]!.GetValue<string>();
+
+					if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - timestamp > 10000) // Unable to verify authenticity, because of possible replay attack
+						return;
+
+					if (!Cryptography.Verify(timestamp.ToString(), signature, null, foreignPublicKey, false))
+						return;
+
+					byte[] privateKeyBytes = PrivateKeyInfoFactory.CreatePrivateKeyInfo(_privateKey).GetEncoded();
+					byte[] aesKey = Cryptography.GenerateAesKey();
+					byte[] cipherBytes = Cryptography.EncryptWithAes(privateKeyBytes, privateKeyBytes.Length, aesKey);
+					byte[] encryptedKey = Cryptography.EncryptAesKey(aesKey, foreignPublicKey);
+
+					byte[] qrData = new byte[Cryptography.AesKeyLength + cipherBytes.Length];
+					Buffer.BlockCopy(encryptedKey, 0, qrData, 0, Cryptography.AesKeyLength);
+					Buffer.BlockCopy(cipherBytes, 0, qrData, Cryptography.AesKeyLength, cipherBytes.Length);
+
+					_context.UserInfoPanel.ShowQrCodeConfirmationWindow(senderKeyBase64, qrData);
+				},
+				["addFriendRequest"] = friendRequest => {
+					FriendRequest request = new () {
+						Accepted = false,
+						SenderKey = friendRequest["sender"]!["key"]!.GetValue<string>(),
+						SenderName = friendRequest["sender"]!["displayName"]!.GetValue<string>(),
+						ReceiverKey = PublicKey.ToBase64String()
+					};
+					
+					_context.AddFriendRequest(request);
+					
+					Sounds.Notification.Play();
+					if (!_isWindowActivated) {
+						try {
+							Notifications.ShowNotification("Friend request", $"{request.SenderName} has sent you a friend request");
+						} catch (PlatformNotSupportedException e) {
+							Console.WriteLine(e);
+						}
+					}
+				},
+				["acceptFriendRequest"] = friendRequest => {
+					// TODO: handle this
+				},
+				["removeFriendRequest"] = friendRequest => { // TODO: possibly add verification here, so that person B can't remove person A's friend request. The problem is that the server can spoof this anyway at all times even with verifications
+					_context.RemoveFriendRequest(friendRequest["sender"]!.GetValue<string>());
+				}
+			};
+
+			JsonObject messageJson = JsonNode.Parse(Encoding.UTF8.GetString(bytes.ToArray()))!.AsObject(); // TODO: possibly send it as {"action": "someAction", "data": "{\"field1\": \"value1\"}"}, so that data can be parsed with JsonSerializer.Deserialize<SomeObject> instead of parsing, formatting and then parsing again
+			try {
+				actions[messageJson["action"]!.GetValue<string>()](messageJson);
+			} catch (Exception e) {
+				Console.WriteLine(e);
+			}
 		}
 	}
 

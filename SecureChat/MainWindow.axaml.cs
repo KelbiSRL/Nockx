@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Nockx.Base.ClassExtensions;
 using Org.BouncyCastle.Crypto.Parameters;
+using SecureChat.ClassExtensions;
 using SecureChat.Model;
 using SecureChat.Panels;
 using SecureChat.Util;
@@ -43,7 +44,7 @@ public partial class MainWindow : Window {
 		InitializeComponent();
 		
 		_controller = new MainWindowController(this, Model);
-		_ = _controller.ListenOnWebsocket();
+		_controller.ListenOnWebsocket().CatchExceptions();
 
 		Instance = this;
 

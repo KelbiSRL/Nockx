@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Nockx.ApiModels.Request.DisplayName;
 using Nockx.Base.ClassExtensions;
 using SecureChat.ApiEndpoints;
+using SecureChat.ClassExtensions;
 using SecureChat.Windows;
 
 namespace SecureChat.Panels;
@@ -33,7 +34,7 @@ public class UserInfoPanelController {
 			return;
 		
 		_mainWindowModel = mainWindowModel;
-		_ = GetDisplayName();
+		GetDisplayName().CatchExceptions();
 	}
 
 	private async Task GetDisplayName() {

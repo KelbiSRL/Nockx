@@ -46,8 +46,6 @@ public class Sender {
 
 				int noiseGateDecay = 0;
 				while (true) {
-					Console.WriteLine("Recording...");
-
 					// Wait for the capture buffer to be filled
 					ALC.GetInteger(new ALDevice(_captureDevice), AlcGetInteger.CaptureSamples, out int samplesAvailable);
 
@@ -58,7 +56,6 @@ public class Sender {
 
 					// Capture samples from the microphone
 					ALC.CaptureSamples(_captureDevice, buffer, samplesAvailable);
-					Console.WriteLine($"Captured {samplesAvailable * sizeof(short)} samples.");
 
 					byte[] byteArray = new byte[buffer.Length * sizeof(short)];
 					Buffer.BlockCopy(buffer, 0, byteArray, 0, byteArray.Length);

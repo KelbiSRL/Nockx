@@ -21,7 +21,7 @@ public partial class CallRequestPopupWindow : PopupWindow {
 	private readonly string _foreignDisplayName;
 	private readonly long _timestamp;
 
-	private bool _isAccepted;
+	private bool _isAccepted, _isClosing;
 	
 	public CallRequestPopupWindow(RsaKeyParameters personalKey, RsaKeyParameters foreignKey, string foreignDiplayName, long timestamp) {
 		using (StreamReader reader = File.OpenText(Constants.PrivateKeyFile)) {
@@ -52,18 +52,30 @@ public partial class CallRequestPopupWindow : PopupWindow {
 		Close();
 	}
 
-	private void OnClosing(object? sender, WindowClosingEventArgs e) {
-		Sounds.Ringtone.StopRepeat();
-		if (!_isAccepted) {
-			long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-			JsonObject body = new () {
-				["personalKey"] = _personalKey.ToBase64String(),
-				["foreignKey"] = _foreignKey.ToBase64String(),
-				["timestamp"] = timestamp
-			};
+	private async void OnClosing(object? sender, WindowClosingEventArgs e) {
+		try {
+			if (_isClosing)
+				return;
 
-			string bodyString = JsonSerializer.Serialize(body);
-			Response response = Http.Delete($"https://{Settings.GetInstance().Hostname}:3240/voiceChat/reject", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+			// Cancel window closing, so that it waits for this async method to be done. It has to be async because an HTTP request is triggered on it and that's not allowed on the UI thread
+			e.Cancel = true;
+			_isClosing = true;
+			Sounds.Ringtone.StopRepeat();
+			if (!_isAccepted) {
+				long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+				JsonObject body = new () {
+					["personalKey"] = _personalKey.ToBase64String(),
+					["foreignKey"] = _foreignKey.ToBase64String(),
+					["timestamp"] = timestamp
+				};
+
+				string bodyString = JsonSerializer.Serialize(body);
+				Response response = await Http.DeleteAsync($"https://{Settings.GetInstance().Hostname}:3240/voiceChat/reject", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+			}
+
+			Close();
+		} catch (Exception ex) {
+			Console.WriteLine(ex);
 		}
 	}
 
