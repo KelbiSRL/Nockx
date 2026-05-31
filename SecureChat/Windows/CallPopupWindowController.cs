@@ -26,6 +26,8 @@ namespace SecureChat.Windows;
 public class CallPopupWindowController {
 	private readonly CallPopupWindow _context;
 
+	private bool _isClosing;
+
 	private readonly Sender _sender;
 	private readonly Receiver _receiver;
 	private readonly Network _network;
@@ -96,18 +98,31 @@ public class CallPopupWindowController {
 		_receiver.SetVolume((float) e.NewValue / 100);
 	}
 
-	public void OnWindowClosing(object? sender, WindowClosingEventArgs e) {
-		_sender.Close();
-		JsonObject body = new () {
-			["key"] = _context.PersonalKey.ToBase64String(),
-			["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
-		};
+	public async void OnWindowClosing(object? sender, WindowClosingEventArgs e) {
+		try {
+			if (_isClosing)
+				return;
+			
+			// Cancel window closing, so that it waits for this async method to be done. It has to be async because an HTTP request is triggered on it and that's not allowed on the UI thread
+			e.Cancel = true;
+			_isClosing = true;
+			_sender.Close();
+			JsonObject body = new () {
+				["key"] = _context.PersonalKey.ToBase64String(),
+				["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+			};
 
-		string bodyString = JsonSerializer.Serialize(body);
-		Response response = Http.Delete($"https://{Settings.GetInstance().Hostname}:3240/voiceChat", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
-		
-		if (_context.Owner is MainWindow mainWindow)
-			mainWindow.SetCallWindow(null);
+			string bodyString = JsonSerializer.Serialize(body);
+			// TODO: put this in ApiEndpoints too
+			Response response = await Http.DeleteAsync($"https://{Settings.GetInstance().Hostname}:3240/voiceChat", bodyString, [new Header { Name = "Signature", Value = Cryptography.Sign(bodyString, _privateKey) }]);
+
+			if (_context.Owner is MainWindow mainWindow)
+				mainWindow.SetCallWindow(null);
+
+			_context.Close();
+		} catch (Exception ex) {
+			Console.WriteLine(ex);
+		}
 	}
 
 	public void OnWindowOpened(object? sender, EventArgs e) {
