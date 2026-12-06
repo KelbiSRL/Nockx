@@ -1,0 +1,29 @@
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nockx.ApiModels.Request.User;
+using Nockx.ApiModels.Response.User;
+using Nockx.Base.CryptographyTypes;
+using Nockx.ClassExtensions.ApiResponses;
+using Nockx.Model;
+using Nockx.Services.ApiService;
+
+namespace Nockx.ApiEndpoints;
+
+public class UserRequest(IApiService apiService) {
+	public const string DefaultEndpoint = "users";
+
+	public async Task<ApiResponse<User>> Get(long id, NockxKey privateKey, CancellationToken cancellationToken = default) {
+		ApiResponse<UserGetResponse> response = await apiService.Get<UserGetResponse>($"{DefaultEndpoint}/{id}", privateKey, cancellationToken: cancellationToken);
+		return new ApiResponse<User> {
+			Success = response.Success,
+			Response = response.Success ? response.Response!.ToUser() : null
+		};
+	}
+
+	public Task<ApiResponse<string>> GetDisplayName(long userId, NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Get<string>($"{DefaultEndpoint}/{userId}/display-name", privateKey, cancellationToken: cancellationToken);
+	
+	public Task<ApiResponse<long>> Register(RegisterUserPostRequest request, NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Post<long>($"{DefaultEndpoint}/register", JsonSerializer.Serialize(request), privateKey, authenticateWithoutId: true, cancellationToken: cancellationToken);
+	
+	public Task<ApiResponse<long>> GetId(NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Get<long>($"{DefaultEndpoint}/get-id", privateKey, authenticateWithoutId: true, cancellationToken: cancellationToken);
+}

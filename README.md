@@ -24,3 +24,7 @@ It also poses the following question: why would you send sensitive information t
 <br/>
 
 <strong>Note: because Nockx™ is still in pre-release, the entire aforementioned description MIGHT NOT BE CORRECT. This is only an indication of how the software will function when it is released!</strong>
+
+### Copyright notice
+
+Copyright &copy; 2026 Kelbi S.R.L.

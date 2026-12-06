@@ -32,6 +32,6 @@ public class Program {
 
 		File.Delete(args[0]);
 		
-		Process.Start("SecureChat" + fileExtension);
+		Process.Start("Nockx" + fileExtension);
 	}
 }

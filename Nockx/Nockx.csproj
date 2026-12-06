@@ -1,0 +1,152 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+		<OutputPath>../bin/</OutputPath>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<ApplicationIcon>nockx-logo.ico</ApplicationIcon>
+	</PropertyGroup>
+	
+	<ItemGroup>
+		<PackageReference Include="Avalonia" Version="12.1.6" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+		<!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
+		<PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.23" />
+		<PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="11.0.0" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
+		<PackageReference Include="Nockx.Base" Version="1.2.0-test" />
+		<PackageReference Include="OpenTK" Version="4.9.4" />
+		<PackageReference Include="OsNotifications" Version="1.1.5" />
+		<PackageReference Include="QRCoder" Version="1.8.1" />
+		<PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.1.5" />
+	</ItemGroup>
+
+	<!--Disable Avalonia "no public constructor" warning-->
+	<PropertyGroup>
+		<NoWarn>AVLN3001</NoWarn>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<Compile Update="panels\ChatPanelController.cs">
+			<DependentUpon>ChatPanel.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="panels\UserInfoPanelController.cs">
+			<DependentUpon>UserInfoPanel.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="panels\ChatPanelCommands.cs">
+		  <DependentUpon>ChatPanel.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="windows\CallPopupWindowController.cs">
+		  <DependentUpon>CallPopupWindow.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="panels\FriendsPanelController.cs">
+		  <DependentUpon>FriendsPanel.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Views\MainWindow.axaml.cs">
+		  <DependentUpon>MainWindow.axaml</DependentUpon>
+		  <SubType>Code</SubType>
+		</Compile>
+		<Compile Update="Views\MainWindowController.cs">
+		  <DependentUpon>MainWindow.axaml.cs</DependentUpon>
+		</Compile>
+		<Compile Update="Views\MainWindowModel.cs">
+		  <DependentUpon>MainWindow.axaml.cs</DependentUpon>
+		</Compile>
+	</ItemGroup>
+	
+	<ItemGroup>
+		<None Include="sounds\**\*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+		<None Include="README">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' or ('$(OS)' == 'Windows_NT' and '$(PublishDir)' == '')">
+		<None Include="lib\win\soft_oal.dll">
+			<Link>OpenAL32.dll</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<Target Name="CopyAndRenameFile" AfterTargets="BuildOnlySettings"
+        Condition="'$(OS)' == 'Windows_NT'">
+		<Message Text="Copying and renaming file during regular build..." Importance="high" />
+		<Copy
+		  SourceFiles="lib\win\soft_oal.dll"
+		  DestinationFiles="$(OutDir)\OpenAL32.dll"
+		  SkipUnchangedFiles="true" />
+	</Target>
+
+	<ItemGroup>
+		<None Include="animations\**\*">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<ItemGroup>
+		<Content Include="nockx-logo.ico" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <ProjectReference Include="..\..\Nockx.ApiModels\Nockx.ApiModels\Nockx.ApiModels.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Folder Include="ApiModelExtensions\Response\FriendRequest\" />
+	  <Folder Include="EventHandlers\" />
+	</ItemGroup>
+
+	<!--TODO: possibly add transitive licenses, and mention all the libraries in the README-->
+	<Target Name="CopyAndRenameLicenses" AfterTargets="Publish">
+		<ItemGroup>
+			<LicenseFiles Include="lib\licenses\**\*" />
+		</ItemGroup>
+
+		<Copy SourceFiles="@(LicenseFiles)" DestinationFolder="$(PublishDir)LICENSES\" />
+	</Target>
+
+	<Target Name="CopyAndRenameLicensesWin" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+		<ItemGroup>
+			<LicenseFilesWin Include="lib\win\licenses\**\*" />
+		</ItemGroup>
+
+		<Copy SourceFiles="@(LicenseFilesWin)" DestinationFolder="$(PublishDir)LICENSES\" />
+	</Target>
+
+	<Target Name="CustomMacPublish" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'osx-x64' Or '$(RuntimeIdentifier)' == 'osx-arm64'">
+
+		<PropertyGroup>
+			<MacAppName>Nockx.app</MacAppName>
+			<MacAppRunFolder>$(PublishDir)$(MacAppName)/Contents/MacOS/</MacAppRunFolder>
+		</PropertyGroup>
+		
+		<MakeDir Directories="$(MacAppRunFolder)" />
+
+		<ItemGroup>
+			<FilesToMove Include="$(PublishDir)**\*" Exclude="$(MacAppRunFolder)**\*;$(PublishDir)$(MacAppName)\**\*" />
+		</ItemGroup>
+
+		<Move SourceFiles="@(FilesToMove->'%(FullPath)')" DestinationFiles="@(FilesToMove->'$(MacAppRunFolder)%(RecursiveDir)%(Filename)%(Extension)')" />
+
+		<Copy
+				SourceFiles="mac-packaging-files/Contents/Info.plist"
+				DestinationFiles="$(PublishDir)$(MacAppName)/Contents/Info.plist"
+		/>
+	
+		<Copy
+				SourceFiles="mac-packaging-files/Contents/Resources/nockx-icon.icns"
+				DestinationFiles="$(PublishDir)$(MacAppName)/Contents/Resources/nockx-icon.icns"
+		/>
+		
+	</Target>
+</Project>

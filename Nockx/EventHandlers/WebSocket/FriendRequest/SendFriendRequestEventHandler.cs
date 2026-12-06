@@ -1,0 +1,26 @@
+using System;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Nockx.ApiEndpoints;
+using Nockx.ApiModels.WebSockets.FriendRequest;
+using Nockx.Base.CryptographyTypes;
+using Nockx.Services.ApiService;
+
+namespace Nockx.EventHandlers.WebSocket.FriendRequest;
+
+public sealed class SendFriendRequestEventHandler(Func<Action<Model.FriendRequest>?> getListeners, FriendRequestRequest friendRequestRequest) : WebSocketEventHandler {
+	public override Task HandleAsync(JsonElement jsonElement, NockxKey privateKey, CancellationToken cancellationToken = default) => Task.Run(async () => {
+		Action<Model.FriendRequest>? listeners = getListeners();
+		if (listeners is null)
+			return;
+
+		FriendRequestSendWebSocketObject payload = ParseJson<FriendRequestSendWebSocketObject>(jsonElement);
+
+		ApiResponse<Model.FriendRequest> response = await friendRequestRequest.GetById(payload.Id, privateKey, cancellationToken);
+		if (!response.Success)
+			throw new InvalidOperationException($"Could not find friend request with ID {payload.Id}");
+		
+		listeners(response.Response!);
+	}, cancellationToken);
+}
