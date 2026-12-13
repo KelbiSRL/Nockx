@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nockx.ApiModels.Request.VoiceChat;
 using Nockx.ApiModels.Response.VoiceChat;
+using Nockx.ApiModels.WebSockets;
 using Nockx.Base.CryptographyTypes;
 using Nockx.ClassExtensions.ApiResponses;
 using Nockx.Model;
@@ -20,6 +22,14 @@ public class VoiceChatRequest(IApiService apiService, IEntityProvider<User> user
 			Success = response.Success,
 			Response = response.Success ? await response.Response!.ToVoiceChat(privateKey, userProvider, cancellationToken) : null
 		};
+	}
+	
+	public Task<ApiResponse<TypedWebSocketObject[]>> GetChanges(long version, NockxKey privateKey, CancellationToken cancellationToken = default) {
+		Dictionary<string, object?> getVariables = new () {
+			[nameof(version)] = version
+		};
+		
+		return apiService.Get<TypedWebSocketObject[]>($"{DefaultEndpoint}/changes", privateKey, getVariables, cancellationToken: cancellationToken);
 	}
 
 	public async Task<ApiResponse<User>> GetUser(ulong voiceChatId, long userId, NockxKey privateKey, CancellationToken cancellationToken = default) {

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nockx.ApiModels.Request.Message;
 using Nockx.ApiModels.Response.Message;
+using Nockx.ApiModels.WebSockets;
 using Nockx.Base.CryptographyTypes;
 using Nockx.ClassExtensions.ApiResponses;
 using Nockx.Model;
@@ -15,13 +16,21 @@ namespace Nockx.ApiEndpoints;
 
 public class MessageRequest(IApiService apiService, IEntityProvider<Chat> chatProvider, IEntityProvider<User> userProvider) {
 	private const string DefaultEndpoint = "messages";
-
+	
 	public async Task<ApiResponse<Message>> Get(long id, NockxKey privateKey, CancellationToken cancellationToken = default) {
 		ApiResponse<MessageGetResponse> response = await apiService.Get<MessageGetResponse>($"{DefaultEndpoint}/{id}", privateKey, cancellationToken: cancellationToken);
 		return new ApiResponse<Message> {
 			Success = response.Success,
 			Response = response.Success ? await response.Response!.ToMessage(privateKey, chatProvider, userProvider, cancellationToken) : null
 		};
+	}
+	
+	public Task<ApiResponse<TypedWebSocketObject[]>> GetChanges(long version, NockxKey privateKey, CancellationToken cancellationToken = default) {
+		Dictionary<string, object?> getVariables = new () {
+			[nameof(version)] = version
+		};
+		
+		return apiService.Get<TypedWebSocketObject[]>($"{DefaultEndpoint}/changes", privateKey, getVariables, cancellationToken: cancellationToken);
 	}
 	
 	public async Task<ApiResponse<Message[]>> GetAll(NockxKey privateKey, long? lastMessageId = null, CancellationToken cancellationToken = default) {
