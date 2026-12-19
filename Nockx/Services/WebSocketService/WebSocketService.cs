@@ -70,7 +70,8 @@ public class WebSocketService : BackgroundService, IWebSocketService {
 		UserRequest userRequest,
 		VoiceChatRequest voiceChatRequest,
 		IEntityProvider<Chat> chatProvider,
-		IEntityProvider<User> userProvider) {
+		IEntityProvider<User> userProvider,
+		IEntityProvider<VoiceChat> voiceChatProvider) {
 		_keyStore = keyStore;
 
 		_chatRequest = chatRequest;
@@ -102,7 +103,7 @@ public class WebSocketService : BackgroundService, IWebSocketService {
 		_reconnectEventHandlers[WebSocketEvent.ChangeDisplayName] = new UserChangeDisplayNameReconnectEventHandler(() => DisplayNameChanged);
 
 		_reconnectEventHandlers[WebSocketEvent.CreateVoiceChat] = new CreateVoiceChatReconnectEventHandler(() => VoiceChatReceived, userProvider);
-		_reconnectEventHandlers[WebSocketEvent.ChangeConnectedUserVoiceChat] = new ChangeConnectedUserVoiceChatReconnectEventHandler(() => VoiceChatJoined, () => VoiceChatDisconnected, _voiceChatRequest);
+		_reconnectEventHandlers[WebSocketEvent.ChangeConnectedUserVoiceChat] = new ChangeConnectedUserVoiceChatReconnectEventHandler(() => VoiceChatJoined, () => VoiceChatDisconnected, userProvider, voiceChatProvider);
 		_reconnectEventHandlers[WebSocketEvent.CloseVoiceChat] = new CloseVoiceChatReconnectEventHandler(() => VoiceChatClosed);
 	}
 	
@@ -197,15 +198,14 @@ public class WebSocketService : BackgroundService, IWebSocketService {
 				EntityType.Message => await _messageRequest.GetChanges(entityVersions[i], keyWrapper.PrivateKey, cancellationToken),
 				EntityType.User => await _userRequest.GetChanges(entityVersions[i], keyWrapper.PrivateKey, cancellationToken),
 				EntityType.VoiceChat => await _voiceChatRequest.GetChanges(entityVersions[i], keyWrapper.PrivateKey, cancellationToken),
-				_ => throw new ArgumentOutOfRangeException(nameof(entityVersions), "Passed array of versions is too large");
+				_ => throw new ArgumentOutOfRangeException(nameof(entityVersions), "Passed array of versions is too large")
 			};
 
 			if (!response.Success) // TODO: handle this appropriately
 				continue;
 
-			foreach (TypedWebSocketObject obj in response.Response!) {
-				_reconnectEventHandlers[obj.EventType].
-			}
+			foreach (TypedWebSocketObject obj in response.Response!)
+				await _reconnectEventHandlers[obj.EventType].HandleAsync(obj.Data, keyWrapper.PrivateKey, cancellationToken);
 		}
 	}
 }

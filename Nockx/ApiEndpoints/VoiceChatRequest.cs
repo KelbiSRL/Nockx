@@ -36,7 +36,7 @@ public class VoiceChatRequest(IApiService apiService, IEntityProvider<User> user
 		ApiResponse<VoiceChatUserGetResponse> response = await apiService.Get<VoiceChatUserGetResponse>($"{DefaultEndpoint}/{voiceChatId}/{userId}", privateKey, cancellationToken: cancellationToken);
 		return new ApiResponse<User> {
 			Success = response.Success,
-			Response = response.Success ? await response.Response!.ToUser(voiceChatId, userId, privateKey, userProvider, voiceChatProvider, cancellationToken) : null
+			Response = response.Success ? await response.Response!.ToUserAsync(privateKey, userProvider, voiceChatProvider, cancellationToken) : null
 		};
 	}
 	
