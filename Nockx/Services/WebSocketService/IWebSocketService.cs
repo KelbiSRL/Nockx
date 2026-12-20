@@ -18,6 +18,6 @@ public interface IWebSocketService {
 	event Action<ulong, long>? VoiceChatDisconnected;
 	event Action<ulong>? VoiceChatClosed;
 
-	long GetLastMessageVersion();
-	void UpdateMessageVersion(long messageVersion);
+	long[] GetEntityVersions();
+	void UpdateEntityVersion(EntityType type, long version);
 }

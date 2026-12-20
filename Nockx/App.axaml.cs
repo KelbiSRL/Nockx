@@ -27,6 +27,7 @@ using Nockx.ClassExtensions;
 using Nockx.Services;
 using Nockx.Services.ApiService;
 using Nockx.Services.Providers;
+using Nockx.Services.WebSocketService;
 using Nockx.ViewModels;
 
 namespace Nockx;
@@ -155,6 +156,10 @@ public partial class App : Application {
 				
 				services.AddSingleton<PersonalIdStore>();
 				services.AddSingleton(sp => new Lazy<PersonalIdStore>(sp.GetRequiredService<PersonalIdStore>));
+
+				services.AddSingleton<WebSocketService>();
+				services.AddSingleton<IWebSocketService>(sp => sp.GetRequiredService<WebSocketService>());
+				services.AddHostedService(sp => sp.GetRequiredService<WebSocketService>());
 				
 				services.AddTransient<MainWindowViewModel>();
 				Services = services.BuildServiceProvider();

@@ -17,13 +17,13 @@ public sealed class SendMessageEventHandler(Func<Action<Model.Message>?> getList
 			return;
 
 		MessageSendWebSocketObject payload = ParseJson<MessageSendWebSocketObject>(jsonElement);
+		
+		webSocketService.UpdateEntityVersion(EntityType.Message, payload.EntityVersion);
 
 		ApiResponse<Model.Message> response = await messageRequest.Get(payload.Id, privateKey, cancellationToken);
 		if (!response.Success)
 			throw new InvalidOperationException($"Could not find message with ID {payload.Id}");
-		
-		webSocketService.UpdateMessageVersion(payload.EntityVersion);
-		
+
 		listeners(response.Response!);
 	}, cancellationToken);
 }

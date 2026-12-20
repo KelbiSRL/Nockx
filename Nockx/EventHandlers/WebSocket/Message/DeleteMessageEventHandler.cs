@@ -16,7 +16,7 @@ public sealed class DeleteMessageEventHandler(Func<Action<long, long>?> getListe
 		
 		MessageDeleteWebSocketObject payload = ParseJson<MessageDeleteWebSocketObject>(jsonElement);
 		
-		webSocketService.UpdateMessageVersion(payload.EntityVersion);
+		webSocketService.UpdateEntityVersion(EntityType.Message, payload.EntityVersion);
 
 		listeners(payload.ChatId, payload.MessageId);
 	}, cancellationToken);
