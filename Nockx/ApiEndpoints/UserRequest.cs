@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Threading;
@@ -6,6 +7,7 @@ using Nockx.ApiModels.Request.User;
 using Nockx.ApiModels.Response.User;
 using Nockx.ApiModels.WebSockets;
 using Nockx.Base.CryptographyTypes;
+using Nockx.Base.NockxKeyDataStorageTypes;
 using Nockx.ClassExtensions.ApiResponses;
 using Nockx.Model;
 using Nockx.Services.ApiService;
@@ -33,7 +35,16 @@ public class UserRequest(IApiService apiService) {
 
 	public Task<ApiResponse<string>> GetDisplayName(long userId, NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Get<string>($"{DefaultEndpoint}/{userId}/display-name", privateKey, cancellationToken: cancellationToken);
 	
-	public Task<ApiResponse<long>> Register(RegisterUserPostRequest request, NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Post<long>($"{DefaultEndpoint}/register", JsonSerializer.Serialize(request), privateKey, authenticateWithoutId: true, cancellationToken: cancellationToken);
-	
+	public Task<ApiResponse<long>> Register(string displayName, NockxKey privateKey, CancellationToken cancellationToken = default) {
+		CombinedSignature signature = privateKey.Sign(User.GetSigningData(displayName));
+		RegisterUserPostRequest request = new () {
+			DisplayName = displayName,
+			DisplayNameSignatureRsa = Convert.ToBase64String(signature.RsaSignature),
+			DisplayNameSignatureMlDsa = Convert.ToBase64String(signature.MlDsaSignature)
+		};
+		
+		return apiService.Post<long>($"{DefaultEndpoint}/register", JsonSerializer.Serialize(request), privateKey, authenticateWithoutId: true, cancellationToken: cancellationToken);
+	}
+
 	public Task<ApiResponse<long>> GetId(NockxKey privateKey, CancellationToken cancellationToken = default) => apiService.Get<long>($"{DefaultEndpoint}/get-id", privateKey, authenticateWithoutId: true, cancellationToken: cancellationToken);
 }

@@ -22,10 +22,10 @@ public static class VoiceChatGetResponseExtension {
 			Timestamp = response.Timestamp
 		};
 
-		if (!voiceChat.Verify(response.CreatorSignature))
+		if (!voiceChat.Verify(response.CreatorSignature.ToCombinedSignature()))
 			return null;
 		
-		voiceChat.ConnectedUsers.RemoveAll(u => voiceChat.VerifyJoin(response.JoinSignatures[u.Id], u.PublicKey));
+		voiceChat.ConnectedUsers.RemoveAll(u => voiceChat.VerifyJoin(response.JoinSignatures[u.Id].ToCombinedSignature(), u.PublicKey));
 		
 		return voiceChat;
 	}
