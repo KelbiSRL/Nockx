@@ -1,10 +1,10 @@
 using System;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using Nockx.Base;
+using Nockx.Base.CryptographyTypes.Aes;
 using Nockx.ClassExtensions;
 
 namespace Nockx.Audio;
@@ -13,8 +13,9 @@ public class Network(Network.DataReceivedCallback dataReceivedCallback, IPEndPoi
 	public delegate void DataReceivedCallback(IPEndPoint endPoint, byte[] data);
 	public delegate void PingCallback(int port);
 
+	public AesKey? Key { get; set; }
+	
 	private readonly UdpClient _socket = new ();
-	private byte[]? _key;
 
 	public void Run() {
 		Task.Run(async () => {
@@ -38,12 +39,12 @@ public class Network(Network.DataReceivedCallback dataReceivedCallback, IPEndPoi
 			while (true) try {
 				byte[] data = _socket.Receive(ref endPoint);
 
-				if (_key == null)
+				if (Key is null)
 					continue;
 
-				(byte[] plainBytes, int length) = Cryptography.DecryptWithAes(data, _key);
+				byte[] plainBytes = Key.Decrypt(data);
 
-				dataReceivedCallback(endPoint, plainBytes.Take(length).ToArray());
+				dataReceivedCallback(endPoint, plainBytes);
 			} catch (Exception e) {
 				Console.WriteLine(e);
 			}
@@ -51,13 +52,11 @@ public class Network(Network.DataReceivedCallback dataReceivedCallback, IPEndPoi
 	}
 
 	public void Send(byte[] data, int length) {
-		if (_key == null)
+		if (Key is null)
 			return;
 
-		byte[] cipherData = Cryptography.EncryptWithAes(data, length, _key);
+		byte[] cipherData = Key.Encrypt(data);
 		
 		_socket.Send(cipherData, cipherData.Length, endpoint);
 	}
-
-	public void SetKey(byte[] key) => _key = key;
 }

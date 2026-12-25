@@ -6,7 +6,7 @@
 		<key>CFBundleName</key>
 		<string>Nockx</string>
 		<key>CFBundleExecutable</key>
-		<string>SecureChat</string>
+		<string>Nockx</string>
 		<key>CFBundleIdentifier</key>
 		<string>com.demonexposer.nockx</string>
 		<key>CFBundleVersion</key>

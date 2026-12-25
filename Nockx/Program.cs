@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using System;
 using System.IO;
+using Nockx.Base;
 
 namespace Nockx;
 
@@ -12,6 +13,7 @@ class Program {
 	public static void Main(string[] args) {
 		// Set working directory, so that the application works in a macOS bundle
 		Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+		Cryptography.InitSecureHeap();
 		
 		BuildAvaloniaApp()
 			.StartWithClassicDesktopLifetime(args);

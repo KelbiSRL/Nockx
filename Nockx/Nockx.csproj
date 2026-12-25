@@ -18,6 +18,7 @@
 		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
 		<!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
 		<PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.23" />
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Microsoft.Extensions.Caching.Hybrid" Version="11.0.0" />
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
 		<PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
@@ -28,37 +29,15 @@
 		<PackageReference Include="QRCoder" Version="1.8.1" />
 		<PackageReference Include="Xaml.Behaviors.Avalonia" Version="12.1.5" />
 	</ItemGroup>
-
-	<!--Disable Avalonia "no public constructor" warning-->
+    
 	<PropertyGroup>
-		<NoWarn>AVLN3001</NoWarn>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 	</PropertyGroup>
 
 	<ItemGroup>
-		<Compile Update="panels\ChatPanelController.cs">
-			<DependentUpon>ChatPanel.axaml.cs</DependentUpon>
-		</Compile>
-		<Compile Update="panels\UserInfoPanelController.cs">
-			<DependentUpon>UserInfoPanel.axaml.cs</DependentUpon>
-		</Compile>
-		<Compile Update="panels\ChatPanelCommands.cs">
-		  <DependentUpon>ChatPanel.axaml.cs</DependentUpon>
-		</Compile>
-		<Compile Update="windows\CallPopupWindowController.cs">
-		  <DependentUpon>CallPopupWindow.axaml.cs</DependentUpon>
-		</Compile>
-		<Compile Update="panels\FriendsPanelController.cs">
-		  <DependentUpon>FriendsPanel.axaml.cs</DependentUpon>
-		</Compile>
 		<Compile Update="Views\MainWindow.axaml.cs">
 		  <DependentUpon>MainWindow.axaml</DependentUpon>
 		  <SubType>Code</SubType>
-		</Compile>
-		<Compile Update="Views\MainWindowController.cs">
-		  <DependentUpon>MainWindow.axaml.cs</DependentUpon>
-		</Compile>
-		<Compile Update="Views\MainWindowModel.cs">
-		  <DependentUpon>MainWindow.axaml.cs</DependentUpon>
 		</Compile>
 	</ItemGroup>
 	
@@ -99,10 +78,6 @@
 
 	<ItemGroup>
 	  <ProjectReference Include="..\..\Nockx.ApiModels\Nockx.ApiModels\Nockx.ApiModels.csproj" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <Folder Include="EventHandlers\" />
 	</ItemGroup>
 
 	<!--TODO: possibly add transitive licenses, and mention all the libraries in the README-->

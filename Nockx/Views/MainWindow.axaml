@@ -1,28 +1,30 @@
 <Window xmlns="https://github.com/avaloniaui"
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-		mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-		x:Class="Nockx.MainWindow"
+		xmlns:vm="using:Nockx.ViewModels"
+		x:Class="Nockx.Views.MainWindow"
+		x:DataType="vm:MainWindowViewModel"
 		Title="Nockx"
 		Background="#2B2B2B"
 		Foreground="#A0A0A0"
 		Width="1000"
 		Height="600"
 		WindowState="Maximized">
-	<DockPanel>
-		<DockPanel DockPanel.Dock="Left" Width="200">
-			<StackPanel DockPanel.Dock="Bottom">
-				<Button Name="UserInfoButton" Content="User info" Classes="chat_selector"/>
-				<Button Name="SettingsButton" Content="Settings" Classes="settings"/>
-			</StackPanel>
-			<StackPanel Name="ChatListPanel" Width="200">
-				<Button Name="FriendsButton" Content="Friends" Classes="chat_selector"/>
-				<Button Name="AddFriendButton" Content="New Friend" Classes="chat_selector"/>
-			</StackPanel>
-		</DockPanel>
-		<DockPanel Name="MainPanel">
+	
+	<Design.DataContext>
+		<vm:MainWindowViewModel />
+	</Design.DataContext>
+	
+	<Grid ColumnDefinitions="200,Auto,*">
+		<ContentControl Grid.Column="0" Content="{Binding ChatList}" />
 		
-		</DockPanel>
-	</DockPanel>
+		<GridSplitter Grid.Column="1" Width="4"/>
+		
+		<Panel Grid.Column="2">
+			<ContentControl Content="{Binding CurrentPage}" />
+			<TextBlock Text="Put logo here"
+			           HorizontalAlignment="Center"
+			           VerticalAlignment="Center"
+			           IsVisible="{Binding CurrentPage, Converter={x:Static ObjectConverters.IsNull}}" />
+		</Panel>
+	</Grid>
 </Window>

@@ -7,7 +7,7 @@ using Avalonia.Threading;
 using Nockx.ClassExtensions;
 using System;
 using System.Threading.Tasks;
-using Nockx.Panels;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Nockx.CustomControls;
 
@@ -50,7 +50,7 @@ public partial class MessageItem : UserControl {
 
 	public MessageItem() : this(null) {	}
 
-	public MessageItem(ChatPanelCommands.DeleteMessageCommand.Callback? callback) {
+	public MessageItem(Action callback) {
 		InitializeComponent();
 
 		_nameBlock = this.FindControl<SelectableTextBlock>("PART_Name")!;
@@ -72,7 +72,7 @@ public partial class MessageItem : UserControl {
 			Header = "Copy public key",
 			Name = "CopyPublicKeyItem",
 			Cursor = new Cursor(StandardCursorType.Arrow),
-			Command = new ChatPanelCommands.CopyPublicKeyCommand(this, _nameBlock),
+			Command = new RelayCommand(callback), // TODO: this is a placeholder, change it
 			IsVisible = true
 		};
 
@@ -80,7 +80,7 @@ public partial class MessageItem : UserControl {
 			Header = "Delete message",
 			Name = "DeleteMenuItem",
 			Cursor = new Cursor(StandardCursorType.Arrow),
-			Command = new ChatPanelCommands.DeleteMessageCommand(this, callback)
+			Command = new RelayCommand(callback) // TODO: this is a placeholder, change it
 		};
 
 		_deleteMenuItem.Classes.Add("delete_menu_item");
@@ -149,7 +149,7 @@ public partial class MessageItem : UserControl {
 		int selectionStart = source.SelectionStart;
 		int selectionEnd = source.SelectionEnd;
 
-		_copyMenuItem.Command = new ChatPanelCommands.CopyCommand(source);
+		_copyMenuItem.Command = new RelayCommand(null!); // TODO: this is a placeholder, change it
 		_copyMenuItem.IsVisible = source.SelectedText != "";
 		_deleteMenuItem!.IsVisible = IsPersonal;
 		_contextMenu.Open((Control) e.Source!);

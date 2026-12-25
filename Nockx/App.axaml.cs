@@ -13,14 +13,13 @@ using Nockx.ApiEndpoints;
 using Nockx.Audio;
 using Nockx.Base.CryptographyTypes;
 using Nockx.Util;
-using Nockx.Windows;
 using OsNotifications;
-using Nockx.ClassExtensions;
 using Nockx.Services;
 using Nockx.Services.ApiService;
 using Nockx.Services.Providers;
 using Nockx.Services.WebSocketService;
 using Nockx.ViewModels;
+using Nockx.Views;
 
 namespace Nockx;
 
@@ -62,10 +61,12 @@ public partial class App : Application {
 			};
 			
 			if (_doUpdate) {
-				desktop.MainWindow = new UpdateWindow();
-				((UpdateWindow) desktop.MainWindow!).Update(_releaseFileObject).CatchExceptions();
+				// desktop.MainWindow = new UpdateWindow();
+				// ((UpdateWindow) desktop.MainWindow!).Update(_releaseFileObject).CatchExceptions();
 			} else {
-				services.AddHttpClient();
+				services.AddHttpClient("api", client => {
+					client.BaseAddress = new Uri("https://nockx.com:3240/");
+				});
 
 				services.AddHybridCache();
 
@@ -103,7 +104,7 @@ public partial class App : Application {
 		base.OnFrameworkInitializationCompleted();
 	}
 
-	private async Task RegisterUserAsync(CancellationToken cancellationToken = default) {
+	private static async Task RegisterUserAsync(CancellationToken cancellationToken = default) {
 		UserRequest userRequest = Services.GetRequiredService<UserRequest>();
 		PersonalIdStore idStore = Services.GetRequiredService<PersonalIdStore>();
 		KeyStore keyStore = Services.GetRequiredService<KeyStore>();

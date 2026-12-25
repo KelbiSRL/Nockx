@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Nockx.Windows;
 
 namespace Nockx;
 
@@ -46,10 +45,10 @@ public class Settings {
 				IPHostEntry hostEntry = Dns.GetHostEntry(hostname);
 				ipAddress = hostEntry.AddressList[0];
 			} catch (SocketException) {
-				new ErrorPopupWindow("Server domain name not found").Show(MainWindow.Instance);
+				
 				return;
 			} catch (Exception) {
-				new ErrorPopupWindow("Server IP address is not correct").Show(MainWindow.Instance);
+				
 				return;
 			}
 		}

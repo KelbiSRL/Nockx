@@ -35,11 +35,11 @@ public class ApiService(IHttpClientFactory httpClientFactory, Lazy<PersonalIdSto
 		if (!skipAuth && privateKey is null)
 			throw new ArgumentNullException(nameof(privateKey), $"{nameof(privateKey)} is not allowed to be null when {nameof(skipAuth)} is false");
 		
-		using HttpClient client = httpClientFactory.CreateClient();
+		using HttpClient client = httpClientFactory.CreateClient("api");
 		
 		using HttpRequestMessage request = new (HttpMethod.Get, new Uri(client.BaseAddress!, relativeUri + FormatUrlVariables(getVariables)));
 		if (!skipAuth)
-			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!), privateKey!);
+			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!, cancellationToken), privateKey!);
 
 		using HttpResponseMessage responseMsg = await client.SendAsync(request, cancellationToken);
 		string body = await responseMsg.Content.ReadAsStringAsync(cancellationToken);
@@ -75,11 +75,11 @@ public class ApiService(IHttpClientFactory httpClientFactory, Lazy<PersonalIdSto
 		if (!skipAuth && privateKey is null)
 			throw new ArgumentNullException(nameof(privateKey), $"{nameof(privateKey)} is not allowed to be null when {nameof(skipAuth)} is false");
 		
-		using HttpClient client = httpClientFactory.CreateClient();
+		using HttpClient client = httpClientFactory.CreateClient("api");
 	
 		using HttpRequestMessage request = new (HttpMethod.Delete, new Uri(client.BaseAddress!, relativeUri + FormatUrlVariables(deleteVariables)));
 		if (!skipAuth)
-			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!), privateKey!);
+			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!, cancellationToken), privateKey!);
 
 		using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
 		string body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -95,7 +95,7 @@ public class ApiService(IHttpClientFactory httpClientFactory, Lazy<PersonalIdSto
 		if (!skipAuth && privateKey is null)
 			throw new ArgumentNullException(nameof(privateKey), $"{nameof(privateKey)} is not allowed to be null when {nameof(skipAuth)} is false");
 		
-		using HttpClient client = httpClientFactory.CreateClient();
+		using HttpClient client = httpClientFactory.CreateClient("api");
 
 		using StringContent content = new (
 			requestBody,
@@ -109,7 +109,7 @@ public class ApiService(IHttpClientFactory httpClientFactory, Lazy<PersonalIdSto
 			request.Content = content;
 		
 		if (!skipAuth)
-			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!), privateKey!);
+			await request.AddAuthenticationHeaders(authenticateWithoutId ? null : await personalIdStore.Value.GetIdAsync(privateKey!, cancellationToken), privateKey!);
 
 		using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
 		string body = await response.Content.ReadAsStringAsync(cancellationToken);
